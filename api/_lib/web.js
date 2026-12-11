@@ -273,8 +273,26 @@ function extractContent(raw, contentType, url) {
   };
 }
 
-async function fetchPublicUrl(rawUrl, options) {
+// كاش قصير على نسخة الخادم: تكرار نفس الرابط/البحث يرجع فوراً.
+// يُتجاوز عند حقن transport/lookup في الاختبارات.
+const cache = new Map();
+const CACHE_TTL_MS = 5 * 60 * 1000;
+function cacheGet(key) {
+  const hit = cache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_TTL_MS) { cache.delete(key); return null; }
+  return hit.value;
+}
+function cacheSet(key, value) {
+  if (cache.size > 80) cache.clear();
+  cache.set(key, { at: Date.now(), value });
+}
+
+async function fetchRawPublicUrl(rawUrl, options) {
   const opts = options || {};
+  const useCache = !opts.transport && !opts.lookup;
+  const cacheKey = "raw:" + String(rawUrl || "");
+  if (useCache) { const hit = cacheGet(cacheKey); if (hit) return hit; }
   let url = parsePublicUrl(rawUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const addresses = await resolvePublic(url, opts.lookup);
@@ -298,14 +316,25 @@ async function fetchPublicUrl(rawUrl, options) {
       else if (encoding.includes("deflate")) buffer = zlib.inflateSync(buffer, { maxOutputLength: MAX_BYTES });
     } catch (e) { throw new WebFetchError("unsupported"); }
     if (buffer.length > MAX_BYTES) throw new WebFetchError("too_large");
-    const { title, description, text } = extractContent(decodeBody(buffer, contentType), contentType, url);
-    if (!text && !title) throw new WebFetchError("empty");
-    return {
-      url: url.href, title: title.slice(0, 300), description, text,
-      embeddable: embeddable(res.headers)
+    const raw = {
+      url: url.href, status: res.status, headers: res.headers || {},
+      contentType, body: decodeBody(buffer, contentType)
     };
+    if (useCache) cacheSet(cacheKey, raw);
+    return raw;
   }
   throw new WebFetchError("unreachable");
+}
+
+async function fetchPublicUrl(rawUrl, options) {
+  const raw = await fetchRawPublicUrl(rawUrl, options);
+  const url = new URL(raw.url);
+  const { title, description, text } = extractContent(raw.body, raw.contentType, url);
+  if (!text && !title) throw new WebFetchError("empty");
+  return {
+    url: raw.url, title: title.slice(0, 300), description, text,
+    embeddable: embeddable(raw.headers)
+  };
 }
 
 // يجلب روابط أحدث رسالة مستخدم بالتوازي ويرجع كتلة بيانات للنموذج + مصادر.
@@ -336,5 +365,5 @@ async function browseLatest(messages, options) {
 module.exports = {
   MAX_URLS, MAX_TEXT, WebFetchError,
   extractUrls, isPublicIp, parsePublicUrl, resolvePublic, embeddable,
-  extractContent, fetchPublicUrl, browseLatest
+  extractContent, fetchPublicUrl, fetchRawPublicUrl, browseLatest, decodeEntities, cleanText
 };
