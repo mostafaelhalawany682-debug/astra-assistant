@@ -311,44 +311,141 @@ voiceModeBtn.onclick=()=>{
 };
 
 
+// نظام التسجيل بالدعوات: كل مستخدم له 10 دعوات برابطه الشخصي.
+// الحفظ محلي في النسخة الحالية؛ الحفظ الخادمي والحسابات مرحلة تالية.
+// المستخدم الحالي على جهازه (قبل نظام الدعوات) لا يُمنع فجأة: أي أثر
+// محلي سابق (كود دعوة/محادثات/ذاكرة) يعتبره مسجلاً ويكمل عادي.
+const INVITE_LIMIT=10;
+function storedInviteCode(){return localStorage.getItem("astra_invite_code");}
 function inviteCode(){
-  let c=localStorage.getItem("astra_invite_code");
+  let c=storedInviteCode();
   if(!c){c=Math.random().toString(36).slice(2,10);localStorage.setItem("astra_invite_code",c);}
   return c;
 }
+function loadAccount(){
+  try{return JSON.parse(localStorage.getItem("astra_account")||"null")}catch(e){return null}
+}
+function saveAccount(acc){localStorage.setItem("astra_account",JSON.stringify(acc));}
+function isExistingUser(){
+  if(storedInviteCode()||localStorage.getItem("astra_memory")||localStorage.getItem("astra_feedback"))return true;
+  try{return JSON.parse(localStorage.getItem("astra_history")||"[]").length>0}catch(e){return false}
+}
+function ensureAccount(){
+  let acc=loadAccount();
+  if(acc)return acc;
+  if(isExistingUser()){
+    acc={registeredAt:new Date().toISOString(),source:"existing",inviteLimit:INVITE_LIMIT};
+    saveAccount(acc);inviteCode();
+    return acc;
+  }
+  return null;
+}
+function invitesUsed(){
+  const n=parseInt(localStorage.getItem("astra_invites_count")||"0",10)||0;
+  return Math.min(INVITE_LIMIT,Math.max(0,n));
+}
+function invitesRemaining(){return INVITE_LIMIT-invitesUsed();}
 function renderInvite(){
+  const acc=loadAccount();
+  const linkInput=$("#inviteLink"),countEl=$("#inviteCount"),statusEl=$("#accountStatus"),bar=$("#inviteProgressBar");
+  const copyBtn=$("#inviteCopy"),shareBtn=$("#inviteShare");
+  if(!acc){
+    if(linkInput)linkInput.value="";
+    if(countEl)countEl.textContent="سجّل بدعوة الأول عشان يظهر رابطك ودعواتك العشرة.";
+    if(statusEl)statusEl.textContent="لسه مش مسجل على الجهاز ده.";
+    if(bar)bar.style.width="0%";
+    if(copyBtn)copyBtn.disabled=true;
+    if(shareBtn)shareBtn.disabled=true;
+    return "";
+  }
   const code=inviteCode();
   const link=location.origin+location.pathname+"?ref="+code;
-  const input=$("#inviteLink");if(input)input.value=link;
-  let count=parseInt(localStorage.getItem("astra_invites_count")||"0",10)||0;
-  const el=$("#inviteCount");if(el)el.textContent="دعواتك: "+count;
+  const used=invitesUsed(),remaining=invitesRemaining();
+  if(linkInput)linkInput.value=link;
+  if(countEl)countEl.textContent="دعوات مستخدمة: "+used+" من "+INVITE_LIMIT+" · متبقية: "+remaining+(remaining===0?" — خلصت دعواتك العشرة.":"");
+  if(statusEl)statusEl.textContent=(acc.name?"مسجل محلياً باسم "+acc.name+". ":"مسجل محلياً على الجهاز ده. ")+(acc.source==="existing"?"أنت مستخدم حالي، ودخولك مكمل عادي.":acc.invitedBy?"دخلت بدعوة من مستخدم موجود.":"");
+  if(bar)bar.style.width=(used/INVITE_LIMIT*100)+"%";
+  if(copyBtn)copyBtn.disabled=remaining===0;
+  if(shareBtn)shareBtn.disabled=remaining===0;
   return link;
 }
+// دعوة معلّقة من الرابط (?ref=...) لزائر لسه ما سجلش
+let pendingInvite=null;
 (function trackInvite(){
   try{
     const ref=new URLSearchParams(location.search).get("ref");
     if(!ref)return;
-    if(ref===inviteCode()){
-      if(!sessionStorage.getItem("astra_ref_seen")){
+    const acc=ensureAccount();
+    if(acc&&ref===storedInviteCode()){
+      // فتح رابطك على جهازك يتحسب دعوة مستخدمة، مرة واحدة في الجلسة، وبحد أقصى 10
+      if(!sessionStorage.getItem("astra_ref_seen")&&invitesUsed()<INVITE_LIMIT){
         sessionStorage.setItem("astra_ref_seen","1");
-        const n=(parseInt(localStorage.getItem("astra_invites_count")||"0",10)||0)+1;
-        localStorage.setItem("astra_invites_count",String(n));
+        localStorage.setItem("astra_invites_count",String(invitesUsed()+1));
       }
-    }else if(!localStorage.getItem("astra_invited_by")){
-      localStorage.setItem("astra_invited_by",ref);
+    }else if(!acc){
+      pendingInvite=ref;
     }
   }catch(e){}
 })();
+function extractInviteCode(value){
+  const v=String(value||"").trim();
+  if(!v)return null;
+  try{
+    const ref=new URL(v).searchParams.get("ref");
+    if(ref)return ref;
+  }catch(e){}
+  return v;
+}
+function showInviteGate(){
+  const gate=$("#inviteGate");if(!gate)return;
+  const note=$("#gateInviteNote"),codeWrap=$("#gateCodeWrap");
+  if(pendingInvite){
+    if(note)note.textContent="✓ وصلك رابط دعوة. سجّل وادخل على طول.";
+    if(codeWrap)codeWrap.hidden=true;
+  }else{
+    if(note)note.textContent="لو معاك رابط دعوة من مستخدم موجود، الصقه هنا وادخل. لو لسه معاكش، اطلب دعوة من حد بيستخدم Astra.";
+    if(codeWrap)codeWrap.hidden=false;
+  }
+  gate.hidden=false;
+  const nameInput=$("#gateName");if(nameInput)nameInput.focus();
+}
+const gateEnterBtn=$("#gateEnter");
+if(gateEnterBtn)gateEnterBtn.onclick=()=>{
+  const err=$("#gateError");
+  const code=pendingInvite||extractInviteCode($("#gateCode").value);
+  if(!code||!/^[A-Za-z0-9_-]{6,32}$/.test(code)){
+    if(err)err.textContent="الصق رابط دعوة صحيح الأول.";
+    return;
+  }
+  if(code===storedInviteCode()){
+    if(err)err.textContent="ده رابطك أنت. الدخول بيكون بدعوة من مستخدم تاني.";
+    return;
+  }
+  const acc={registeredAt:new Date().toISOString(),source:"invite",invitedBy:code,inviteLimit:INVITE_LIMIT};
+  const name=$("#gateName").value.trim().slice(0,120);
+  if(name)acc.name=name;
+  saveAccount(acc);
+  localStorage.setItem("astra_invited_by",code);
+  let own=inviteCode();
+  while(own===code){localStorage.removeItem("astra_invite_code");own=inviteCode();}
+  pendingInvite=null;
+  $("#inviteGate").hidden=true;
+  renderInvite();
+  input.focus();
+};
+if(!ensureAccount())showInviteGate();
 
 $("#inviteCopy").onclick=async()=>{
-  const link=renderInvite();
+  if(invitesRemaining()===0){renderInvite();return;}
+  const link=renderInvite();if(!link)return;
   try{await navigator.clipboard.writeText(link);$("#inviteCopy").textContent="اتنسخ ✓";}
   catch(e){$("#inviteLink").select();document.execCommand("copy");$("#inviteCopy").textContent="اتنسخ ✓";}
   setTimeout(()=>$("#inviteCopy").textContent="نسخ الرابط",2000);
 };
 $("#inviteShare").onclick=async()=>{
-  const link=renderInvite();
-  const text="جرّب Astra، مساعد ذكي بيرد بلغتك ولهجتك وبيساعدك تخلص مهامك: "+link;
+  if(invitesRemaining()===0){renderInvite();return;}
+  const link=renderInvite();if(!link)return;
+  const text="دي دعوتي ليك لـAstra، مساعد ذكي بيرد بلغتك ولهجتك وبيساعدك تخلص مهامك. الدخول بالدعوة، ودي واحدة من دعواتي العشرة: "+link;
   try{
     if(navigator.share)await navigator.share({title:"Astra",text:text,url:link});
     else{await navigator.clipboard.writeText(text);$("#inviteShare").textContent="اتنسخ ✓";setTimeout(()=>$("#inviteShare").textContent="مشاركة",2000);}
