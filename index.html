@@ -34,10 +34,39 @@
   <div class="drawer-head" style="margin-top:18px"><strong>اربط برامجك</strong></div>
   <div class="connect-box">
     <p class="memory-note">اربط برامجك عشان Astra يساعدك فيها: يجهّز الرد أو المنشور أو الصفحة ويعرضه عليك الأول. الربط بيكون بإذنك أنت، وAstra <strong>لا ينفّذ أي حاجة إلا بموافقتك الصريحة على كل تنفيذ</strong>، وتقدر تفصل أي ربط في أي وقت.</p>
-    <div class="connect-card">
-      <div class="connect-card-head"><span>✉️ الإيميل</span><span class="connect-status">غير مربوط</span></div>
-      <p>يقرأ إيميلاتك ويجهّز الردود، وما يبعتش أي رد غير بموافقتك.</p>
-      <button type="button" disabled>الربط قريباً</button>
+    <div class="connect-card" id="gmailCard">
+      <div class="connect-card-head"><span>✉️ الإيميل</span><span class="connect-status" id="gmailConnStatus">غير مربوط</span></div>
+      <p id="gmailStatus">اربط إيميلك بجوجل بإذنك. Astra يقرأ أحدث الرسائل ويجهّز الردود، وما يبعتش أي رد غير بموافقتك الصريحة على كل رد.</p>
+      <div id="gmailSetup" hidden>
+        <p>لصاحب المشروع: حط Google Client ID في <span dir="ltr">config.js</span> قبل النشر (خطوات Google Cloud في README)، أو الصقه هنا للتجربة على جهازك بس. دي قيمة عامة مش سر، وما تحطش Client Secret أبداً.</p>
+        <input id="gmailClientIdInput" type="text" dir="ltr" placeholder="xxxx.apps.googleusercontent.com" aria-label="Google Client ID">
+        <button type="button" id="gmailSaveClientIdBtn">حفظ Client ID على جهازي</button>
+      </div>
+      <button type="button" id="gmailConnectBtn">اربط إيميلي بجوجل</button>
+      <button type="button" id="gmailRefreshBtn" hidden>حدّث أحدث الرسائل</button>
+      <button type="button" id="gmailDisconnectBtn" hidden>افصل الإيميل</button>
+      <p class="memory-note" id="gmailNote" aria-live="polite"></p>
+      <div id="gmailList" class="gmail-list"></div>
+      <div id="gmailDetail" hidden>
+        <p class="gmail-meta" id="gmailFrom"></p>
+        <p class="gmail-meta" id="gmailSubject"></p>
+        <p class="gmail-meta" id="gmailDate"></p>
+        <div class="gmail-body" id="gmailBody"></div>
+        <label class="gmail-label">عاوز الرد يقول إيه؟ (اختياري)<input id="gmailHint" type="text" placeholder="مثال: أشكره وأقوله هراجع وأرد بكرة"></label>
+        <button type="button" id="gmailPrepareBtn">جهّز رد</button>
+        <label class="gmail-label">مسودة الرد (قابلة للتعديل)<textarea id="gmailDraft" rows="6" placeholder="المسودة هتظهر هنا، أو اكتب ردك بنفسك"></textarea></label>
+        <button type="button" id="gmailReviewBtn">راجع الرد قبل الإرسال</button>
+        <div id="gmailReview" class="gmail-review" hidden>
+          <strong>مراجعة أخيرة قبل الإرسال</strong>
+          <p class="gmail-meta" id="gmailReviewTo"></p>
+          <p class="gmail-meta" id="gmailReviewSubject"></p>
+          <div class="gmail-body" id="gmailReviewBody"></div>
+          <p>الإرسال مش هيحصل غير بموافقتك الصريحة على النص ده بالظبط. أي تعديل بعده يلغي المراجعة.</p>
+          <button type="button" id="gmailSendBtn">أوافق وأرسل الآن</button>
+          <button type="button" id="gmailCancelReviewBtn">إلغاء، ما تبعتش</button>
+        </div>
+      </div>
+      <p class="memory-note">رمز إذن جوجل يعيش في ذاكرة الصفحة بس وما بيتحفظش، والفصل بيلغيه عند جوجل. محتوى رسالة بيروح لمزود الذكاء الاصطناعي بس لما تضغط «جهّز رد» عشان يصيغ المسودة.</p>
     </div>
     <div class="connect-card">
       <div class="connect-card-head"><span>📣 صفحات التواصل</span><span class="connect-status">غير مربوط</span></div>
@@ -69,7 +98,7 @@
       <p>يجهّز أفكار وهياكل تصميم الواجهات، وما يعملش أو يعدّل أي تصميم غير بموافقتك الصريحة.</p>
       <button type="button" disabled>الربط قريباً</button>
     </div>
-    <p class="memory-note">لسه مفيش ربط حقيقي بحسابات خارجية في المرحلة دي، فمفيش أي تنفيذ بيحصل برّه التطبيق.</p>
+    <p class="memory-note">الإيميل هو أول ربط حقيقي وبيشتغل بعد إعداد Google Client ID. باقي البرامج لسه «الربط قريباً»، ومفيش تنفيذ برّه التطبيق غير بموافقتك الصريحة على كل تنفيذ.</p>
   </div>
   <div class="drawer-head" style="margin-top:18px"><strong>دعواتي</strong></div>
   <div class="invite-box">
@@ -86,7 +115,6 @@
   </div>
   <div class="drawer-head" style="margin-top:18px"><strong>محادثاتي</strong></div>
   <div id="history"></div>
-  <p class="privacy">🔒 خصوصيتك: محادثاتك وذاكرتك محفوظة محلياً على جهازك بس. أسئلتك قد تمر على مزودي ذكاء اصطناعي خارجيين عشان يردوا عليك، فما تبعتش بيانات حساسة زي كلمات سر أو أرقام بطاقات أو أرقام قومية.</p>
 </aside>
 <div id="scrim"></div>
 
@@ -114,7 +142,10 @@
     <p class="memory-note">في النسخة الحالية تسجيلك محفوظ محلياً على جهازك بس، من غير كلمة سر. الحفظ الخادمي والحسابات اللي تشتغل من أي جهاز مرحلة تالية.</p>
   </div>
 </div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
 <script src="skills.js"></script>
+<script src="gmail.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
