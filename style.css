@@ -7,7 +7,7 @@ button{font:inherit}button:focus-visible,textarea:focus-visible{outline:2px soli
 header{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
 header button{background:transparent;color:var(--ink);border:1px solid transparent;border-radius:999px;padding:8px 11px;font-size:14px;cursor:pointer}
 header button:hover{background:var(--surface-2)}
-.brand{display:flex;align-items:center;gap:10px}.logo{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-size:18px}
+.brand{display:flex;align-items:center;gap:9px}.logo{width:32px;height:32px;color:var(--ink);display:block;flex:none}
 .brand strong{font-size:19px;display:block;line-height:1.1}.brand small{color:var(--muted);font-size:12px}
 main{flex:1;overflow-y:auto;padding:26px 16px 20px;max-width:780px;width:100%;margin:0 auto;scroll-behavior:smooth}
 .msg{max-width:88%;padding:13px 16px;border-radius:20px;margin:12px 0;line-height:1.8;font-size:16px;white-space:pre-wrap;word-break:break-word}
@@ -43,3 +43,36 @@ footer{padding:8px 14px calc(12px + env(safe-area-inset-bottom));background:line
 .memory-actions{display:flex;gap:8px}.memory-actions button{flex:1;border-radius:999px;padding:9px 10px;cursor:pointer;font-size:13px}
 #memorySave{background:var(--accent);border:1px solid var(--accent);color:var(--on-accent)}
 #memoryClear{background:transparent;border:1px solid var(--line);color:var(--muted)}
+
+/* Astra icon: one soft organic droplet in refined Egyptian-flag colours — deep crimson, ivory and charcoal with a gold spark, friendly and alive.
+   Original mark (not a copy of any other assistant's drawing); it reacts
+   via body[data-logo]: idle breathes/blinks, thinking tilts, listening
+   pulses rings, speaking bounces its smile, a reply makes it glow. */
+.astra-logo{width:100%;height:100%;display:block;overflow:visible}
+.astra-logo .logo-body{transform-origin:50px 58px;animation:astra-breathe 4s ease-in-out infinite}
+.astra-logo .logo-shine{fill:#fff;opacity:.28}
+.astra-logo .logo-spark{fill:#c9a227;transform-origin:68px 31px;animation:astra-twinkle 3.2s ease-in-out infinite}
+.astra-logo .logo-cheek{fill:#d97757;opacity:.32}
+.astra-logo .logo-eye{fill:#171717;transform-box:fill-box;transform-origin:center;animation:astra-blink 4.6s ease-in-out infinite}
+.astra-logo .logo-mouth{fill:none;stroke:#171717;stroke-width:3.4;stroke-linecap:round;transform-box:fill-box;transform-origin:center}
+.astra-logo .logo-ring{fill:none;stroke:#c9a227;stroke-width:2;opacity:0;transform-origin:50px 50px}
+.hero-logo{width:104px;height:104px;margin:0 auto 14px}
+@keyframes astra-breathe{0%,100%{transform:scale(1) rotate(-1deg)}50%{transform:scale(1.045,1.02) rotate(1deg)}}
+@keyframes astra-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+@keyframes astra-twinkle{0%,100%{transform:scale(1) rotate(0deg);opacity:.95}50%{transform:scale(1.22) rotate(18deg);opacity:1}}
+@keyframes astra-think{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(4deg) translateY(-2.5px)}}
+@keyframes astra-listen{0%,100%{transform:scale(1.03)}50%{transform:scale(1.1,1.05)}}
+@keyframes astra-ring{0%{opacity:.65;transform:scale(.8)}100%{opacity:0;transform:scale(1.14)}}
+@keyframes astra-speak{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.03)}}
+@keyframes astra-talk{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.55)}}
+@keyframes astra-happy{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-5px) scale(1.07,.96)}65%{transform:translateY(1px) scale(.98,1.04)}100%{transform:translateY(0) scale(1)}}
+@keyframes astra-glow{0%{filter:drop-shadow(0 0 0 rgba(201,162,39,0))}40%{filter:drop-shadow(0 0 13px rgba(201,162,39,.75))}100%{filter:drop-shadow(0 0 0 rgba(201,162,39,0))}}
+body[data-logo="thinking"] .astra-logo .logo-body{animation:astra-think 1.1s ease-in-out infinite}
+body[data-logo="thinking"] .astra-logo .logo-spark{animation-duration:.8s}
+body[data-logo="listening"] .astra-logo .logo-body{animation:astra-listen 1.3s ease-in-out infinite}
+body[data-logo="listening"] .astra-logo .logo-ring{animation:astra-ring 1.6s ease-out infinite}
+body[data-logo="speaking"] .astra-logo .logo-body{animation:astra-speak .65s ease-in-out infinite}
+body[data-logo="speaking"] .astra-logo .logo-mouth{animation:astra-talk .5s ease-in-out infinite}
+body.logo-glow .astra-logo{animation:astra-glow 1.3s ease-out}
+body.logo-glow .astra-logo .logo-body{animation:astra-happy 1.1s ease-out}
+@media(prefers-reduced-motion:reduce){.astra-logo *{animation:none!important}body.logo-glow .astra-logo{animation:none!important}}

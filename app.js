@@ -8,6 +8,10 @@ let convo={id:Date.now(),title:"محادثة جديدة",messages:[]};
 let history=[];
 let voiceMode=false;
 let recognition=null;
+const LOGO_SVG='<svg class="astra-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle class="logo-ring" cx="50" cy="50" r="46"/><g class="logo-body"><path class="logo-blob" fill="url(#astraGrad)" d="M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z"/><ellipse class="logo-shine" cx="33" cy="31" rx="10" ry="5.5" transform="rotate(-28 34 33)"/><path class="logo-spark" d="M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z"/><circle class="logo-cheek" cx="30" cy="65" r="4.6"/><circle class="logo-cheek" cx="70" cy="65" r="4.6"/><g class="logo-face"><circle class="logo-eye" cx="40" cy="56" r="3.5"/><circle class="logo-eye" cx="60" cy="56" r="3.5"/><path class="logo-mouth" d="M43 66 Q50 71.5 57 66"/></g></g></svg>';
+function setLogo(state){document.body.dataset.logo=state||"idle";}
+function glowLogo(){document.body.classList.remove("logo-glow");void document.body.offsetWidth;document.body.classList.add("logo-glow");setTimeout(()=>document.body.classList.remove("logo-glow"),1400);}
+setLogo("idle");
 try{history=JSON.parse(localStorage.getItem("astra_history")||localStorage.getItem("khallasly_history")||"[]")}catch(e){history=[]}
 
 function quotaLeft(){
@@ -57,7 +61,7 @@ function speak(text,onDone){
   const u=new SpeechSynthesisUtterance(text.replace(/[*#_`>]/g,""));
   const navLang=navigator.language||"ar";
   u.lang=/[\u0600-\u06FF]/.test(text) ? (navLang.toLowerCase().startsWith("ar")?navLang:"ar") : navLang;
-  u.rate=.95;u.onend=()=>{if(onDone)onDone();};u.onerror=()=>{if(onDone)onDone();};speechSynthesis.speak(u);
+  u.rate=.95;setLogo("speaking");const done=()=>{if(document.body.dataset.logo==="speaking")setLogo("idle");if(onDone)onDone();};u.onend=done;u.onerror=done;speechSynthesis.speak(u);
 }
 
 function loadMemory(){
@@ -120,7 +124,7 @@ function renderHistory(){
 function hero(){
   chat.innerHTML="";
   const h=document.createElement("div");h.className="hero";
-  h.innerHTML="<h1>Astra</h1><p>أهلاً بك في أسترا. اكتب أو تحدث بلغتك ولهجتك عما تحتاجه،<br>وسأفهم قصدك وأرد عليك بها وأساعدك في إنجاز مهمتك.</p>";
+  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div><h1>Astra</h1><p>أهلاً بك في أسترا. اكتب أو تحدث بلغتك ولهجتك عما تحتاجه،<br>وسأفهم قصدك وأرد عليك بها وأساعدك في إنجاز مهمتك.</p>';
   chat.appendChild(h);
 }
 const SKILL_KEYWORDS={
@@ -194,6 +198,7 @@ async function send(text){
   if(detected)skill=detected;
   convo.messages.push({role:"user",content:text});save();
   const typing=addMsg("bot","بفكر…",{plain:true});typing.classList.add("typing");
+  setLogo("thinking");
   $("#sendBtn").disabled=true;
   try{
     const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -216,7 +221,7 @@ async function send(text){
     const errText="حصلت مشكلة في الاتصال. جرّب تاني بعد شوية.";
     addMsg("bot",errText);
     if(voiceMode)speak(errText,()=>{if(voiceMode)startListening(true);});
-  }finally{$("#sendBtn").disabled=false;}
+  }finally{$("#sendBtn").disabled=false;if(!voiceMode||!recognition)setLogo("idle");glowLogo();}
 }
 $("#composer").addEventListener("submit",e=>{
   e.preventDefault();const t=input.value.trim();if(!t)return;
@@ -231,7 +236,7 @@ const mic=$("#micBtn"),voiceModeBtn=$("#voiceModeBtn");
 if(!SR){mic.title="الميكروفون مش متاح في المتصفح ده";voiceModeBtn.title="وضع الصوت مش متاح في المتصفح ده";}
 function stopListening(){
   if(recognition){try{recognition.stop();}catch(e){}recognition=null;}
-  mic.classList.remove("listening");mic.textContent="🎤";
+  mic.classList.remove("listening");mic.textContent="🎤";if(document.body.dataset.logo==="listening")setLogo("idle");
 }
 function setVoiceMode(on){
   voiceMode=on;
@@ -244,16 +249,16 @@ function startListening(continuous){
   if(!SR){addMsg("bot","الميكروفون مش متاح في المتصفح ده. جرّب كروم على الموبايل، أو اكتب لي.");setVoiceMode(false);return;}
   stopListening();
   const rec=new SR();recognition=rec;rec.lang=navigator.language||"ar";rec.interimResults=false;
-  mic.classList.add("listening");mic.textContent="⏺";
+  mic.classList.add("listening");mic.textContent="⏺";setLogo("listening");
   let gotResult=false;
   rec.onresult=e=>{gotResult=true;input.value=e.results[0][0].transcript;$("#composer").requestSubmit();};
   rec.onerror=e=>{
-    mic.classList.remove("listening");mic.textContent="🎤";if(recognition===rec)recognition=null;
+    mic.classList.remove("listening");mic.textContent="🎤";if(recognition===rec)recognition=null;if(document.body.dataset.logo==="listening")setLogo("idle");
     if(continuous&&voiceMode&&e.error!=="not-allowed"&&e.error!=="service-not-allowed")setTimeout(()=>{if(voiceMode)startListening(true);},700);
     else if(continuous)setVoiceMode(false);
   };
   rec.onend=()=>{
-    mic.classList.remove("listening");mic.textContent="🎤";if(recognition===rec)recognition=null;
+    mic.classList.remove("listening");mic.textContent="🎤";if(recognition===rec)recognition=null;if(document.body.dataset.logo==="listening")setLogo("idle");
     if(continuous&&voiceMode&&!gotResult)setTimeout(()=>{if(voiceMode)startListening(true);},700);
   };
   try{rec.start();}catch(e){if(continuous)setVoiceMode(false);}
