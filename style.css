@@ -120,3 +120,18 @@ body.logo-glow .astra-logo .logo-body{animation:astra-happy 1.1s ease-out}
 #gateEnter{background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:999px;padding:13px 18px;cursor:pointer;font-size:16px;font-weight:650}
 #gateEnter:hover{opacity:.9}
 .invite-gate-error{color:#c1272d!important;min-height:1.2em;font-size:13.5px!important}
+
+/* ربط الإيميل بجوجل */
+#gmailCard input[type="text"],#gmailCard textarea{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--ink);padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
+#gmailSetup{display:grid;gap:8px}
+.gmail-list{display:grid;gap:8px}
+.gmail-item{display:grid;gap:2px;text-align:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--ink);font-size:13px;line-height:1.6}
+.gmail-item strong{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gmail-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gmail-item small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gmailDetail{display:grid;gap:8px}
+.gmail-meta{color:var(--muted);font-size:12.5px;line-height:1.7;word-break:break-word}
+.gmail-body{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13.5px;line-height:1.8;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow-y:auto;color:var(--ink)}
+.gmail-label{display:grid;gap:6px;color:var(--muted);font-size:13px}
+.gmail-review{display:grid;gap:8px;border:1px solid #c9a227;border-radius:14px;padding:12px;background:var(--surface)}
+#gmailSendBtn{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
