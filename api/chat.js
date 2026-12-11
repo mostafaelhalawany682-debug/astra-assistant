@@ -8,6 +8,7 @@
 // المفاتيح من متغيرات البيئة فقط، ولا تصل للواجهة أبداً.
 "use strict";
 const core = require("./_lib/core");
+const web = require("./_lib/web");
 
 async function callGemini(key, system, messages) {
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
@@ -67,12 +68,20 @@ module.exports = async (req, res) => {
   const available = PROVIDERS.filter(p => process.env[p.env]);
   if (!available.length) return res.status(503).json({ error: "setup" });
 
+  // تصفح الروابط: الخادم يجلب رابطاً عاماً آمناً من أحدث رسالة ويمرر نصه
+  // للنموذج كبيانات غير موثوقة. بلا رابط لا تكلفة ولا تأخير.
+  const browsed = await web.browseLatest(clean);
+  const lastUserIdx = clean.map(m => m.role).lastIndexOf("user");
+  const enriched = browsed.block && lastUserIdx >= 0
+    ? clean.map((m, i) => i === lastUserIdx ? { ...m, content: m.content + browsed.block } : m)
+    : clean;
+
   let lastError = null;
   for (const p of available) {
     try {
-      const reply = await p.call(process.env[p.env], system, clean);
+      const reply = await p.call(process.env[p.env], system, enriched);
       core.logUsage({ userId: session.user && session.user.id, provider: p.name, skillId, taskId, ok: true });
-      return res.status(200).json({ reply, provider: p.name });
+      return res.status(200).json({ reply, provider: p.name, sources: browsed.sources });
     } catch (e) { lastError = e; /* جرّب المزود اللي بعده */ }
   }
   core.logUsage({ userId: session.user && session.user.id, provider: null, skillId, taskId, ok: false });
