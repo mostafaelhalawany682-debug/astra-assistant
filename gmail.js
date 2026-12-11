@@ -5,7 +5,7 @@
 // - رمز الوصول (access token) يعيش في ذاكرة الصفحة فقط: لا يُحفظ في
 //   localStorage ولا يُرسل لخادم Astra، والفصل يلغيه عند جوجل.
 // - لا إرسال أبداً إلا بموافقة صريحة على كل رد بعينه: المسودة تُعرض
-//   كاملة (لمن/العنوان/النص) والمستخدم يضغط «أوافق وأرسل الآن»،
+//   كاملة (لمن/العنوان/النص) والمستخدم يضغط «أوافق وأرسل»،
 //   والموافقة مربوطة ببصمة نص المسودة، فأي تعديل بعدها يلغيها.
 // - محتوى الإيميل لا يغادر المتصفح إلا إذا ضغط المستخدم «جهّز رد»،
 //   وساعتها يروح لمزود الذكاء الاصطناعي لصياغة المسودة فقط.
@@ -252,13 +252,13 @@
     if (connectBtn) {
       connectBtn.hidden = !!accessToken;
       connectBtn.disabled = !hasId;
-      connectBtn.textContent = hasId ? "اربط إيميلي بجوجل" : "الربط محتاج إعداد صاحب المشروع";
+      connectBtn.textContent = hasId ? "اربط بجوجل" : "الربط لسه في الإعداد";
     }
     if (disconnectBtn) disconnectBtn.hidden = !accessToken;
     if (refreshBtn) refreshBtn.hidden = !accessToken;
     if (!accessToken) setStatus(hasId
-      ? "اربط إيميلك بإذنك من نافذة جوجل الرسمية. Astra يقرأ أحدث الرسائل ويجهّز الردود، وما يبعتش أي رد غير بموافقتك الصريحة على كل رد."
-      : "ربط الإيميل جاهز في الكود، ولسه محتاج صاحب المشروع يحط Google Client ID في config.js (خطوات Google Cloud في README).");
+      ? "اربط إيميلك. أجهّز الرد، والإرسال بموافقتك."
+      : "الربط لسه في الإعداد.");
   }
 
   function waitForGoogle(tries) {
@@ -274,14 +274,14 @@
   function connect() {
     var id = clientId();
     if (!id) { renderState(); return; }
-    setNote("بنفتح نافذة جوجل الرسمية…");
+    setNote("بنفتح جوجل…");
     waitForGoogle().then(function () {
       tokenClient = global.google.accounts.oauth2.initTokenClient({
         client_id: id,
         scope: GMAIL_SCOPES,
         callback: function (resp) {
           if (!resp || resp.error || !resp.access_token) {
-            setNote("الربط ما كملش. لو لغيت من نافذة جوجل، تقدر تجرب تاني وقت ما تحب.");
+            setNote("الربط ما كملش. جرّب تاني.");
             return;
           }
           accessToken = resp.access_token;
@@ -289,10 +289,10 @@
           client.profile().then(function (p) {
             connectedEmail = p.emailAddress || "";
             setStatus("مربوط: " + connectedEmail);
-          }).catch(function () { setStatus("مربوط بإيميلك على جوجل."); })
+          }).catch(function () { setStatus("مربوط ✓"); })
             .then(loadLatest);
         },
-        error_callback: function () { setNote("نافذة جوجل اتقفلت قبل ما الربط يكمل."); }
+        error_callback: function () { setNote("الربط ما كملش."); }
       });
       tokenClient.requestAccessToken({ prompt: "consent" });
     }).catch(function (e) { setNote(e.message); });
@@ -302,7 +302,7 @@
     var token = accessToken;
     accessToken = null; connectedEmail = ""; messages = []; selected = null; reviewedDraft = null;
     renderList(); renderDetail(); renderState();
-    setNote("اتفصل الربط. تقدر تربط تاني وقت ما تحب.");
+    setNote("اتفصل ✓");
     if (token && global.google && global.google.accounts && global.google.accounts.oauth2) {
       global.google.accounts.oauth2.revoke(token, function () {});
     }
@@ -311,18 +311,18 @@
   function handleApiError(e) {
     if (e && (e.status === 401 || e.status === 403)) {
       accessToken = null; renderState();
-      setNote("جلسة جوجل انتهت أو الإذن اتلغى. اربط إيميلك من جديد.");
+      setNote("الجلسة انتهت. اربط من جديد.");
     } else {
-      setNote("حصلت مشكلة: " + (e && e.message ? e.message : "جرّب تاني بعد شوية"));
+      setNote("حصلت مشكلة. جرّب تاني.");
     }
   }
 
   function loadLatest() {
     if (!accessToken) return;
-    setNote("بنجيب أحدث الرسائل…");
+    setNote("بنجيب الرسائل…");
     client.listLatest(10).then(function (list) {
       messages = list;
-      setNote(list.length ? "أحدث " + list.length + " رسائل في صندوق الوارد. اختار رسالة عشان تجهّز ردها." : "مفيش رسائل في صندوق الوارد.");
+      setNote(list.length ? "اختار رسالة." : "مفيش رسائل.");
       renderList();
     }).catch(handleApiError);
   }
@@ -375,7 +375,7 @@
     if (!selected) return;
     var btn = $("gmailPrepareBtn");
     btn.disabled = true;
-    setNote("بنجهّز مسودة الرد… محتوى الرسالة دي هيروح لمزود الذكاء الاصطناعي لصياغة المسودة بس.");
+    setNote("بنجهّز الرد…");
     var hint = $("gmailHint").value.trim();
     // برومبت النظام خادمي فقط: نطلب المهمة بالاسم، لا بنص برومبت من العميل.
     var content = "جهّز مسودة رد على الإيميل ده.\nمن: " + selected.from +
@@ -396,24 +396,24 @@
         $("gmailDraft").value = data.reply.trim();
         reviewedDraft = null;
         $("gmailReview").hidden = true;
-        setNote("المسودة جاهزة تحت. عدّلها زي ما تحب، وبعدين راجع ووافق قبل الإرسال. لسه ما اتبعتش حاجة.");
+        setNote("الرد جاهز. راجع ووافق قبل الإرسال.");
       });
     }).catch(function (e) {
-      setNote("تعذر تجهيز المسودة (" + e.message + "). تقدر تكتب الرد بنفسك في الخانة تحت.");
+      setNote("تعذر تجهيز الرد. اكتبه بنفسك.");
     }).then(function () { btn.disabled = false; });
   }
 
   function reviewReply() {
     var draft = currentDraft();
     if (!draft) return;
-    if (!draft.to) { setNote("مش عارفين عنوان المرسل عشان نرد عليه."); return; }
-    if (!draft.body) { setNote("اكتب الرد أو جهّزه الأول."); return; }
+    if (!draft.to) { setNote("عنوان المرسل مش واضح."); return; }
+    if (!draft.body) { setNote("اكتب الرد الأول."); return; }
     reviewedDraft = draft;
     $("gmailReviewTo").textContent = "هيتبعت إلى: " + draft.to;
     $("gmailReviewSubject").textContent = "العنوان: " + draft.subject;
     $("gmailReviewBody").textContent = draft.body;
     $("gmailReview").hidden = false;
-    setNote("راجع الرد كاملاً. الإرسال مش هيحصل غير لما تضغط «أوافق وأرسل الآن».");
+    setNote("راجع ووافق عشان يتبعت.");
   }
 
   function approveAndSend() {
@@ -423,7 +423,7 @@
     if (!now || draftFingerprint(now) !== draftFingerprint(reviewedDraft)) {
       reviewedDraft = null;
       $("gmailReview").hidden = true;
-      setNote("عدّلت المسودة بعد المراجعة، فالموافقة اتلغت. راجع من جديد.");
+      setNote("عدّلت الرد. راجع من جديد.");
       return;
     }
     var btn = $("gmailSendBtn");
@@ -455,7 +455,7 @@
       reviewedDraft = null;
       $("gmailReview").hidden = true;
       $("gmailDraft").value = "";
-      setNote("اتبعت الرد ✓ بموافقتك على النص اللي راجعته.");
+      setNote("اتبعت ✓");
     }).catch(handleApiError).then(function () { btn.disabled = false; });
   }
 
@@ -470,7 +470,7 @@
     $("gmailCancelReviewBtn").onclick = function () {
       reviewedDraft = null;
       $("gmailReview").hidden = true;
-      setNote("اتلغت المراجعة، وما اتبعتش حاجة.");
+      setNote("اتلغى. ما اتبعتش حاجة.");
     };
     $("gmailDraft").addEventListener("input", function () {
       if (reviewedDraft) { reviewedDraft = null; $("gmailReview").hidden = true; }
@@ -479,12 +479,12 @@
     if (saveIdBtn) saveIdBtn.onclick = function () {
       var v = $("gmailClientIdInput").value.trim();
       if (!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(v)) {
-        setNote("ده مش شكل Google Client ID. بيكون آخره apps.googleusercontent.com — وهو قيمة عامة مش سر.");
+        setNote("Client ID مش صحيح.");
         return;
       }
       localStorage.setItem("astra_google_client_id", v);
       renderState();
-      setNote("اتحفظ Client ID على جهازك. دلوقتي اربط إيميلك بجوجل.");
+      setNote("اتحفظ ✓ اربط بجوجل.");
     };
     renderState();
   }

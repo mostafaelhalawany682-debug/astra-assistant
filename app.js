@@ -48,8 +48,8 @@ async function copyText(text,button,label){
 function addPagePreview(container,code){
   const box=document.createElement("div");box.className="page-box";
   const head=document.createElement("div");head.className="page-box-head";
-  const title=document.createElement("strong");title.textContent="🌐 صفحتك جاهزة";
-  const note=document.createElement("span");note.textContent="معاينة داخل التطبيق — لسه مش منشورة";
+  const title=document.createElement("strong");title.textContent="جاهزة ✓";
+  const note=document.createElement("span");note.textContent="معاينة هنا · مش منشورة";
   head.append(title,note);box.appendChild(head);
   const frame=document.createElement("iframe");
   frame.className="page-preview";frame.title="معاينة الصفحة";
@@ -57,8 +57,8 @@ function addPagePreview(container,code){
   frame.srcdoc=code;frame.hidden=true;
   box.appendChild(frame);
   const actions=document.createElement("div");actions.className="page-actions";
-  const previewBtn=document.createElement("button");previewBtn.type="button";previewBtn.textContent="معاينة الصفحة";
-  previewBtn.onclick=()=>{frame.hidden=!frame.hidden;previewBtn.textContent=frame.hidden?"معاينة الصفحة":"إخفاء المعاينة";if(!frame.hidden)chat.scrollTop=chat.scrollHeight;};
+  const previewBtn=document.createElement("button");previewBtn.type="button";previewBtn.textContent="معاينة";
+  previewBtn.onclick=()=>{frame.hidden=!frame.hidden;previewBtn.textContent=frame.hidden?"معاينة":"إخفاء";if(!frame.hidden)chat.scrollTop=chat.scrollHeight;};
   const copyBtn=document.createElement("button");copyBtn.type="button";copyBtn.textContent="نسخ الكود";
   copyBtn.onclick=()=>copyText(code,copyBtn,"نسخ الكود");
   const downloadBtn=document.createElement("button");downloadBtn.type="button";downloadBtn.textContent="تنزيل HTML";
@@ -181,7 +181,7 @@ function renderHistory(){
 function hero(){
   chat.innerHTML="";
   const h=document.createElement("div");h.className="hero";
-  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div><h1>Astra</h1><p>أهلاً بك في أسترا. اكتب أو تحدث بلغتك ولهجتك عما تحتاجه،<br>وسأفهم قصدك وأرد عليك بها وأساعدك في إنجاز مهمتك.</p>';
+  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div><h1>Astra</h1><p>قول عاوز إيه، وأنا أنفّذ.</p>';
   chat.appendChild(h);
 }
 const SKILL_KEYWORDS={
@@ -255,14 +255,6 @@ function detectSkill(text){
 function openDrawer(){drawer.classList.add("open");scrim.classList.add("show");drawer.setAttribute("aria-hidden","false");}
 function closeDrawer(){drawer.classList.remove("open");scrim.classList.remove("show");drawer.setAttribute("aria-hidden","true");}
 $("#menuBtn").onclick=openDrawer;$("#closeDrawer").onclick=closeDrawer;scrim.onclick=closeDrawer;
-document.querySelectorAll("[data-chat-prompt]").forEach(btn=>{
-  btn.onclick=()=>{
-    closeDrawer();
-    input.value=btn.dataset.chatPrompt||"";
-    input.dispatchEvent(new Event("input"));
-    input.focus();
-  };
-});
 $("#newBtn").onclick=()=>{skill=null;convo={id:Date.now(),title:"محادثة جديدة",messages:[]};hero();};
 
 async function send(text){
@@ -270,7 +262,7 @@ async function send(text){
   const detected=detectSkill(text);
   if(detected)skill=detected;
   convo.messages.push({role:"user",content:text});save();
-  const typing=addMsg("bot","بفكر…",{plain:true});typing.classList.add("typing");
+  const typing=addMsg("bot","بنفّذ…",{plain:true});typing.classList.add("typing");
   setLogo("thinking");
   $("#sendBtn").disabled=true;
   try{
@@ -279,21 +271,21 @@ async function send(text){
     const data=await r.json().catch(()=>({}));
     typing.remove();
     if(r.status===503||data.error==="setup"){
-      const setupText="أنا لسه في الإعداد. المخ المجاني لسه ما اتوصلش. أول ما صاحب الخدمة يضيف مفاتيح المزودين المجانيين هشتغل على طول.";
+      const setupText="لسه في الإعداد. جرّب بعد شوية.";
       addMsg("bot",setupText);
       if(voiceMode)speak(setupText,()=>{if(voiceMode)startListening(true);});
       return;
     }
     if(data.error==="auth_required"||data.error==="auth_invalid"){
-      const t="سجّل دخولك بحسابك من القائمة الجانبية الأول عشان أكمل معاك.";
+      const t="سجّل دخولك من القائمة وكمل.";
       addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
     }
     if(data.error==="invite_required"){
-      const t="حسابك لسه ما استبدلش دعوة. ادخل كود دعوتك من قسم الحساب في القائمة الجانبية.";
+      const t="فعّل دعوتك من «حسابي» وكمل.";
       addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
     }
     if(data.error==="rate_limit"){
-      const t="وصلت لحد الاستخدام المؤقت. جرّب تاني بعد شوية.";
+      const t="استنى شوية وجرّب تاني.";
       addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
     }
     if(!r.ok||!data.reply)throw new Error(data.error||r.status);
@@ -302,7 +294,7 @@ async function send(text){
     if(voiceMode)speak(data.reply,()=>{if(voiceMode)startListening(true);});
   }catch(e){
     typing.remove();
-    const errText="حصلت مشكلة في الاتصال. جرّب تاني بعد شوية.";
+    const errText="الاتصال وقع. جرّب تاني.";
     addMsg("bot",errText);
     if(voiceMode)speak(errText,()=>{if(voiceMode)startListening(true);});
   }finally{$("#sendBtn").disabled=false;if(!voiceMode||!recognition)setLogo("idle");glowLogo();}
@@ -330,7 +322,7 @@ function setVoiceMode(on){
   if(!on){stopListening();if("speechSynthesis"in window)speechSynthesis.cancel();}
 }
 function startListening(continuous){
-  if(!SR){addMsg("bot","الميكروفون مش متاح في المتصفح ده. جرّب كروم على الموبايل، أو اكتب لي.");setVoiceMode(false);return;}
+  if(!SR){addMsg("bot","الميكروفون مش متاح هنا. اكتب طلبك.");setVoiceMode(false);return;}
   stopListening();
   const rec=new SR();recognition=rec;rec.lang=navigator.language||"ar";rec.interimResults=false;
   mic.classList.add("listening");mic.textContent="⏺";setLogo("listening");
@@ -503,7 +495,7 @@ function renderApprovals(){
   const box=$("#approvalsList"),act=$("#activityList");
   if(!box||!window.AstraToolEngine)return;
   const pending=window.AstraToolEngine.pendingApprovals();
-  box.innerHTML=pending.length?"":"<p class='memory-note'>مفيش طلبات موافقة معلّقة. أي تنفيذ بره المحادثة هيظهر هنا الأول لموافقتك.</p>";
+  box.innerHTML=pending.length?"":"<p class='memory-note'>مفيش موافقات معلّقة.</p>";
   pending.forEach(req=>{
     const d=document.createElement("div");d.className="connect-card";
     const head=document.createElement("div");head.className="connect-card-head";
@@ -524,7 +516,7 @@ function renderApprovals(){
   });
   if(act){
     const items=window.AstraToolEngine.activity().slice(-12).reverse();
-    act.innerHTML=items.length?"":"<p class='memory-note'>لسه مفيش نشاط مسجل.</p>";
+    act.innerHTML=items.length?"":"<p class='memory-note'>مفيش نشاط لسه.</p>";
     items.forEach(e=>{
       const p=document.createElement("p");p.className="memory-note";
       p.textContent=new Date(e.at).toLocaleString()+" — "+(e.summary||e.type);

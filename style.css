@@ -144,3 +144,14 @@ body.logo-glow .astra-logo .logo-body{animation:astra-happy 1.1s ease-out}
 #accountSignUp,#accountSignOut,#clearActivity{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:9px 10px;cursor:pointer;font-size:13px}
 #approvalsList{display:grid;gap:10px}
 #activityList{display:grid;gap:4px}
+
+/* قائمة رئيسية بسيطة: محادثاتي أولاً وباقي الأساسي أقسام مطوية */
+.drawer-section-title{margin-top:6px}
+.drawer-section{border-top:1px solid var(--line);padding:4px 0}
+.drawer-section>summary{list-style:none;cursor:pointer;padding:11px 2px;font-weight:650;font-size:14.5px;display:flex;justify-content:space-between;align-items:center}
+.drawer-section>summary::-webkit-details-marker{display:none}
+.drawer-section>summary::after{content:"‹";color:var(--muted);font-size:18px;transition:transform .2s ease}
+.drawer-section[open]>summary::after{transform:rotate(-90deg)}
+.drawer-section>.invite-box,.drawer-section>.connect-box{padding:2px 0 12px}
+.drawer-links{color:var(--muted);font-size:12.5px;margin:14px 0 4px}
+.drawer-links a{color:var(--muted)}
