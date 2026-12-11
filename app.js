@@ -1,0 +1,268 @@
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const chat=$("#chat"),input=$("#input"),drawer=$("#drawer"),scrim=$("#scrim");
+const DAILY_LIMIT=30;
+let skill=null; // المهارة الحالية
+let convo={id:Date.now(),title:"محادثة جديدة",messages:[]};
+let history=[];
+let voiceMode=false;
+let recognition=null;
+try{history=JSON.parse(localStorage.getItem("astra_history")||localStorage.getItem("khallasly_history")||"[]")}catch(e){history=[]}
+
+function quotaLeft(){
+  const today=new Date().toISOString().slice(0,10);
+  let q={};try{q=JSON.parse((localStorage.getItem("astra_quota")||localStorage.getItem("khallasly_quota"))||"{}")}catch(e){}
+  if(q.day!==today)q={day:today,used:0};
+  return {q,left:Math.max(0,DAILY_LIMIT-q.used)};
+}
+function bumpQuota(){const{q}=quotaLeft();q.used++;localStorage.setItem("astra_quota",JSON.stringify(q));renderQuota();}
+function renderQuota(){$("#quota").textContent="رسائل مجانية النهارده: "+quotaLeft().left+" من "+DAILY_LIMIT;}
+
+function saveFeedback(text,value,buttons){
+  let all=[];try{all=JSON.parse(localStorage.getItem("astra_feedback")||"[]")}catch(e){}
+  all.push({at:new Date().toISOString(),conversationId:convo.id,done:value,reply:text.slice(0,500)});
+  localStorage.setItem("astra_feedback",JSON.stringify(all.slice(-200)));
+  buttons.forEach(b=>{b.classList.toggle("selected",b.dataset.value===String(value));b.setAttribute("aria-pressed",b.dataset.value===String(value)?"true":"false");});
+}
+async function shareResult(text,button){
+  const shareText=text+"\n\nAstra — "+location.href;
+  try{
+    if(navigator.share){await navigator.share({title:"Astra",text:shareText,url:location.href});button.textContent="تمت المشاركة ✓";}
+    else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(shareText);button.textContent="اتنسخ ✓";}
+    else{
+      const ta=document.createElement("textarea");ta.value=shareText;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();button.textContent="اتنسخ ✓";
+    }
+  }catch(e){if(e&&e.name!=="AbortError")button.textContent="تعذر النسخ";}
+  setTimeout(()=>button.textContent="مشاركة / نسخ",2200);
+}
+function addMsg(role,text,options){
+  const d=document.createElement("div");d.className="msg "+role;
+  const body=document.createElement("div");body.textContent=text;d.appendChild(body);
+  if(role==="bot"&&!(options&&options.plain)){
+    const actions=document.createElement("div");actions.className="msg-actions";
+    const speakBtn=document.createElement("button");speakBtn.type="button";speakBtn.textContent="🔊 اسمع الرد";speakBtn.onclick=()=>speak(text);actions.appendChild(speakBtn);
+    const shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.textContent="مشاركة / نسخ";shareBtn.onclick=()=>shareResult(text,shareBtn);actions.appendChild(shareBtn);
+    const label=document.createElement("span");label.className="feedback-label";label.textContent="خلصت؟";actions.appendChild(label);
+    const yes=document.createElement("button");yes.type="button";yes.textContent="نعم";yes.dataset.value="true";yes.setAttribute("aria-pressed","false");
+    const no=document.createElement("button");no.type="button";no.textContent="لا";no.dataset.value="false";no.setAttribute("aria-pressed","false");
+    yes.onclick=()=>saveFeedback(text,true,[yes,no]);no.onclick=()=>saveFeedback(text,false,[yes,no]);
+    actions.append(yes,no);d.appendChild(actions);
+  }
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+}
+function speak(text,onDone){
+  if(!("speechSynthesis"in window)){if(onDone)onDone();return;}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text.replace(/[*#_`>]/g,""));
+  const navLang=navigator.language||"ar";
+  u.lang=/[\u0600-\u06FF]/.test(text) ? (navLang.toLowerCase().startsWith("ar")?navLang:"ar") : navLang;
+  u.rate=.95;u.onend=()=>{if(onDone)onDone();};u.onerror=()=>{if(onDone)onDone();};speechSynthesis.speak(u);
+}
+
+function loadMemory(){
+  try{return JSON.parse(localStorage.getItem("astra_memory")||"{}")}catch(e){return {}}
+}
+function renderMemory(){
+  const m=loadMemory();
+  $("#memoryEnabled").checked=!!m.enabled;
+  $("#memoryName").value=m.name||"";
+  $("#memoryJob").value=m.job||"";
+  $("#memoryPrefs").value=m.preferences||"";
+  $("#memoryStatus").textContent=m.enabled?"الذاكرة مفعّلة ومحفوظة محلياً على جهازك.":"الذاكرة غير مفعّلة، ولن تُمرَّر للمساعد.";
+}
+function memoryContext(){
+  const m=loadMemory();
+  if(!m.enabled)return "";
+  const parts=[];
+  if(m.name)parts.push("اسم المستخدم: "+m.name);
+  if(m.job)parts.push("شغل/مجال المستخدم: "+m.job);
+  if(m.preferences)parts.push("تفضيلات المستخدم: "+m.preferences);
+  return parts.length?"\n\nذاكرة محلية صرّح المستخدم باستخدامها:\n- "+parts.join("\n- ")+"\nاستخدمها فقط عند الحاجة وبلا إفراط في ذكرها.":"";
+}
+function currentSystem(){
+  const skillInstruction=skill?"\n\nتوجيه داخلي: طبّق مهارة «"+skill.name+"» تلقائياً لأنها تناسب قصد العميل. اذكر باختصار وبشكل طبيعي في بداية ردك أنك تستخدم هذه المهارة، بنفس لغة العميل ولهجته، ثم قدّم النتيجة. لا تعرض قائمة مهارات ولا تطلب منه اختيار مهارة.":"";
+  return (skill?skill.system:window.ASTRA_BASE)+skillInstruction+memoryContext();
+}
+$("#memorySave").onclick=()=>{
+  const enabled=$("#memoryEnabled").checked;
+  if(!enabled){$("#memoryStatus").textContent="فعّل إذن الذاكرة أولاً عشان تتحفظ وتُستخدم.";return;}
+  const m={enabled:true,name:$("#memoryName").value.trim().slice(0,120),job:$("#memoryJob").value.trim().slice(0,160),preferences:$("#memoryPrefs").value.trim().slice(0,600)};
+  localStorage.setItem("astra_memory",JSON.stringify(m));
+  $("#memoryStatus").textContent="اتحفظت محلياً على جهازك ✓";
+};
+$("#memoryClear").onclick=()=>{
+  localStorage.removeItem("astra_memory");
+  $("#memoryEnabled").checked=false;$("#memoryName").value="";$("#memoryJob").value="";$("#memoryPrefs").value="";
+  $("#memoryStatus").textContent="اتمسحت الذاكرة من جهازك ✓";
+};
+$("#memoryEnabled").onchange=e=>{
+  const m=loadMemory();m.enabled=e.target.checked;
+  if(m.enabled||m.name||m.job||m.preferences)localStorage.setItem("astra_memory",JSON.stringify(m));
+  $("#memoryStatus").textContent=m.enabled?"الذاكرة مفعّلة. اضغط حفظ بعد أي تعديل.":"الذاكرة موقوفة ولن تُمرَّر للمساعد.";
+};
+
+function save(){
+  if(!convo.messages.length)return;
+  convo.title=(convo.messages.find(m=>m.role==="user")||{}).content?.slice(0,40)||convo.title;
+  history=[convo,...history.filter(h=>h.id!==convo.id)].slice(0,30);
+  localStorage.setItem("astra_history",JSON.stringify(history));
+  renderHistory();
+}
+function renderHistory(){
+  const box=$("#history");box.innerHTML=history.length?"":"<p class='privacy'>لسه مفيش محادثات محفوظة.</p>";
+  history.forEach(h=>{
+    const b=document.createElement("button");b.className="hist";b.textContent=h.title;
+    b.onclick=()=>{convo=h;skill=null;chat.innerHTML="";h.messages.forEach(m=>addMsg(m.role==="user"?"user":"bot",m.content));closeDrawer();};
+    box.appendChild(b);
+  });
+}
+function hero(){
+  chat.innerHTML="";
+  const h=document.createElement("div");h.className="hero";
+  h.innerHTML="<h1>Astra</h1><p>أهلاً بك في أسترا. اكتب أو تحدث بلغتك ولهجتك عما تحتاجه،<br>وسأفهم قصدك وأرد عليك بها وأساعدك في إنجاز مهمتك.</p>";
+  chat.appendChild(h);
+}
+const SKILL_KEYWORDS={
+  "diagnose":["عطل","خربان","مش شغال","لا يعمل","صوت غريب","غسالة","ثلاجة","تلاجة","تكييف","سخان","repair","broken","not working"],
+  "kids-study":["ابني","بنتي","طفل","مذاكرة طفل","درس لابني","homework for my child"],
+  "explain-paper":["اشرح الورقة","فاتورة","روشتة","تحليل طبي","مستند","explain this document","invoice","prescription"],
+  "voice-translate":["ترجم","ترجمة","translate","translation"],
+  "cv":["سيرة ذاتية","سي في","cv","resume"],
+  "trend-ideas":["أفكار ترند","فكرة فيديو","افكار فيديو","trend ideas","video ideas"],
+  "hook":["هوك","أول 3 ثواني","hook"],
+  "short-script":["سكريبت قصير","سكريبت ريل","سكريبت فيديو قصير","short script","reel script"],
+  "caption":["كابشن","هاشتاج","caption","hashtag"],
+  "montage":["مونتاج","قص الفيديو","عدل الفيديو","edit video","montage"],
+  "yt-titles":["عنوان يوتيوب","صورة مصغرة","thumbnail","youtube title"],
+  "yt-script":["سكريبت يوتيوب","فيديو يوتيوب طويل","youtube script"],
+  "yt-analytics":["تحليل أداء","مشاهداتي","أداء فيديوهاتي","analytics","views dropped"],
+  "live":["لايف","بث مباشر","live stream"],
+  "podcast":["بودكاست","حلقة صوتية","podcast"],
+  "design":["تصميم صورة","هوية بصرية","صمم لي","design","logo"],
+  "replies":["رد على تعليق","رد تعليقات","رد على رسالة","رد رسائل المتابعين","reply to comment","reply to message"],
+  "schedule":["جدولة نشر","أحسن وقت للنشر","وقت النشر","posting schedule","best time to post"],
+  "calendar":["تقويم محتوى","خطة محتوى شهرية","content calendar"],
+  "competitors":["منافسين","تحليل منافس","competitor"],
+  "digital-products":["منتج رقمي","منتجات رقمية","digital product"],
+  "sponsorship":["رعاية","براند عاوز","عرض براند","sponsorship","brand deal"],
+  "ad-pricing":["تسعير إعلان","سعر الإعلان عندي","ad pricing","sponsored post price"],
+  "shop-replies":["رد عميل المحل","عميل بيسأل","ردود عملاء","customer reply"],
+  "shop-pricing":["سعر المنتج في محلي","هامش ربح المحل","احسب ربحي","shop pricing","profit margin"],
+  "shop-orders":["طلبات المحل","متابعة طلباتي","orders tracking"],
+  "lesson":["اشرح درس","شرح درس","اشرح لي درس","درس","مادة","امتحان","explain lesson","study"],
+  "summarize":["لخص","تلخيص","summarize","summary"],
+  "exam":["أسئلة امتحان","اسئلة امتحانات","تدريب امتحان","exam questions"],
+  "study-plan":["خطة مذاكرة","جدول مذاكرة","study plan"],
+  "interview":["مقابلة شغل","انترفيو","job interview"],
+  "emails":["اكتب إيميل","اكتب ايميل","تقرير شغل","write an email","write a report"],
+  "job-plan":["بدور على شغل","ابحث عن عمل","خطة بحث عن شغل","job search"],
+  "eng-calc":["حسابات هندسية","تصميم أولي","أحمال","مهندس","engineering calculation"],
+  "eng-plans":["مخطط","صورة موقع","قراءة مخطط","blueprint","site photo"],
+  "eng-reports":["تقرير فني","عرض سعر فني","technical report","quotation"],
+  "hard-calc":["قسط","ميراث","ميزانية","حساب معقد","installment","inheritance","budget"],
+  "formal-writing":["شكوى رسمية","طلب رسمي","خطاب رسمي","formal complaint","formal letter"],
+  "big-decisions":["محتار بين","قرار كبير","قارن عروض","which should i choose","compare offers"],
+  "build-by-talk":["ابني لي موقع","اعمل لي تطبيق","ابني تطبيق","build me a website","build me an app"],
+  "write-code":["اكتب كود","برمج لي","write code","code for"],
+  "debug":["خطأ في الكود","ايرور","debug","error in my code","bug"],
+  "explain-code":["اشرح الكود","explain this code"],
+  "build-app":["بناء موقع","بناء تطبيق","خطة تطبيق","build a website","build an app"],
+  "learn-code":["تعلم برمجة","اتعلم برمجة","learn programming","learn coding"],
+  "python":["بايثون","python","pandas"]
+};
+function normalizeText(t){return String(t||"").toLowerCase().replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");}
+function detectSkill(text){
+  const t=normalizeText(text);let best=null,bestScore=0;
+  for(const c of window.ASTRA_SKILLS)for(const s of c.skills){
+    let score=0;
+    for(const kw of (SKILL_KEYWORDS[s.id]||[]))if(t.includes(normalizeText(kw)))score+=kw.length>8?3:2;
+    if(t.includes(normalizeText(s.name)))score+=4;
+    if(score>bestScore){bestScore=score;best=s;}
+  }
+  return bestScore>=2?best:null;
+}
+function openDrawer(){drawer.classList.add("open");scrim.classList.add("show");drawer.setAttribute("aria-hidden","false");}
+function closeDrawer(){drawer.classList.remove("open");scrim.classList.remove("show");drawer.setAttribute("aria-hidden","true");}
+$("#menuBtn").onclick=openDrawer;$("#closeDrawer").onclick=closeDrawer;scrim.onclick=closeDrawer;
+$("#newBtn").onclick=()=>{skill=null;convo={id:Date.now(),title:"محادثة جديدة",messages:[]};hero();};
+
+async function send(text){
+  if(quotaLeft().left<=0){addMsg("bot","خلصت رسائلك المجانية النهارده 🙏 ارجع بكرة ونكمل، الحد ده عشان الخدمة تفضل مجانية للكل.");return;}
+  addMsg("user",text);
+  const detected=detectSkill(text);
+  if(detected)skill=detected;
+  convo.messages.push({role:"user",content:text});save();
+  const typing=addMsg("bot","بفكر…",{plain:true});typing.classList.add("typing");
+  $("#sendBtn").disabled=true;
+  try{
+    const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({system:currentSystem(),messages:convo.messages.slice(-20)})});
+    const data=await r.json().catch(()=>({}));
+    typing.remove();
+    if(r.status===503||data.error==="setup"){
+      const setupText="أنا لسه في الإعداد. المخ المجاني لسه ما اتوصلش. أول ما صاحب الخدمة يضيف مفاتيح المزودين المجانيين هشتغل على طول.";
+      addMsg("bot",setupText);
+      if(voiceMode)speak(setupText,()=>{if(voiceMode)startListening(true);});
+      return;
+    }
+    if(!r.ok||!data.reply)throw new Error(data.error||r.status);
+    bumpQuota();
+    addMsg("bot",data.reply);
+    convo.messages.push({role:"assistant",content:data.reply});save();
+    if(voiceMode)speak(data.reply,()=>{if(voiceMode)startListening(true);});
+  }catch(e){
+    typing.remove();
+    const errText="حصلت مشكلة في الاتصال. جرّب تاني بعد شوية.";
+    addMsg("bot",errText);
+    if(voiceMode)speak(errText,()=>{if(voiceMode)startListening(true);});
+  }finally{$("#sendBtn").disabled=false;}
+}
+$("#composer").addEventListener("submit",e=>{
+  e.preventDefault();const t=input.value.trim();if(!t)return;
+  input.value="";input.style.height="auto";send(t);
+});
+input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,120)+"px";});
+input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#composer").requestSubmit();}});
+
+// صوت: إدخال بالميكروفون إن توفر
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const mic=$("#micBtn"),voiceModeBtn=$("#voiceModeBtn");
+if(!SR){mic.title="الميكروفون مش متاح في المتصفح ده";voiceModeBtn.title="وضع الصوت مش متاح في المتصفح ده";}
+function stopListening(){
+  if(recognition){try{recognition.stop();}catch(e){}recognition=null;}
+  mic.classList.remove("listening");mic.textContent="🎤";
+}
+function setVoiceMode(on){
+  voiceMode=on;
+  voiceModeBtn.classList.toggle("active",on);
+  voiceModeBtn.setAttribute("aria-pressed",on?"true":"false");
+  voiceModeBtn.textContent=on?"■":"◉";
+  if(!on){stopListening();if("speechSynthesis"in window)speechSynthesis.cancel();}
+}
+function startListening(continuous){
+  if(!SR){addMsg("bot","الميكروفون مش متاح في المتصفح ده. جرّب كروم على الموبايل، أو اكتب لي.");setVoiceMode(false);return;}
+  stopListening();
+  const rec=new SR();recognition=rec;rec.lang=navigator.language||"ar";rec.interimResults=false;
+  mic.classList.add("listening");mic.textContent="⏺";
+  let gotResult=false;
+  rec.onresult=e=>{gotResult=true;input.value=e.results[0][0].transcript;$("#composer").requestSubmit();};
+  rec.onerror=e=>{
+    mic.classList.remove("listening");mic.textContent="🎤";if(recognition===rec)recognition=null;
+    if(continuous&&voiceMode&&e.error!=="not-allowed"&&e.error!=="service-not-allowed")setTimeout(()=>{if(voiceMode)startListening(true);},700);
+    else if(continuous)setVoiceMode(false);
+  };
+  rec.onend=()=>{
+    mic.classList.remove("listening");mic.textContent="🎤";if(recognition===rec)recognition=null;
+    if(continuous&&voiceMode&&!gotResult)setTimeout(()=>{if(voiceMode)startListening(true);},700);
+  };
+  try{rec.start();}catch(e){if(continuous)setVoiceMode(false);}
+}
+mic.onclick=()=>startListening(false);
+voiceModeBtn.onclick=()=>{
+  if(voiceMode){setVoiceMode(false);return;}
+  setVoiceMode(true);startListening(true);
+};
+
+renderHistory();renderQuota();renderMemory();hero();
+})();

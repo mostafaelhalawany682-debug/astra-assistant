@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Astra — أسترا</title>
+<meta name="description" content="Astra (أسترا): مساعد ذكي يرد بلغتك ولهجتك ويساعدك في مهام البيت وصناعة المحتوى والبرمجة وغيرها.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="menuBtn" aria-label="الذاكرة والمحادثات">☰</button>
+  <div class="brand"><span class="logo" aria-hidden="true">✦</span><div><strong>Astra</strong><small>أسترا · بلغتك ولهجتك</small></div></div>
+  <button id="newBtn" aria-label="محادثة جديدة">＋ جديد</button>
+</header>
+
+<aside id="drawer" aria-hidden="true">
+  <div class="drawer-head"><strong>Astra</strong><button id="closeDrawer" aria-label="إغلاق">✕</button></div>
+  <div class="drawer-head" style="margin-top:18px"><strong>ذاكرتي</strong></div>
+  <div class="memory-box">
+    <label class="memory-consent"><input type="checkbox" id="memoryEnabled"> أسمح بحفظ ذاكرتي واستخدامها</label>
+    <p class="memory-note">محلية على جهازك فقط في متصفحك، ولا تُحفظ على خادم. تُمرَّر للمساعد مع رسائلك فقط عند تفعيل الإذن، ويمكنك مسحها في أي وقت.</p>
+    <label>الاسم<input id="memoryName" type="text" autocomplete="name" placeholder="اسمك (اختياري)"></label>
+    <label>الشغل<input id="memoryJob" type="text" placeholder="شغلك أو مجالك (اختياري)"></label>
+    <label>التفضيلات<textarea id="memoryPrefs" rows="3" placeholder="مثال: ردود قصيرة، أمثلة عملية، لهجتي المفضلة…"></textarea></label>
+    <div class="memory-actions">
+      <button type="button" id="memorySave">حفظ الذاكرة</button>
+      <button type="button" id="memoryClear">مسح الذاكرة</button>
+    </div>
+    <p class="memory-status" id="memoryStatus" aria-live="polite"></p>
+  </div>
+  <div class="drawer-head" style="margin-top:18px"><strong>محادثاتي</strong></div>
+  <div id="history"></div>
+  <p class="privacy">🔒 خصوصيتك: محادثاتك وذاكرتك محفوظة محلياً على جهازك بس. أسئلتك قد تمر على مزودي ذكاء اصطناعي خارجيين عشان يردوا عليك، فما تبعتش بيانات حساسة زي كلمات سر أو أرقام بطاقات أو أرقام قومية.</p>
+</aside>
+<div id="scrim"></div>
+
+<main id="chat" aria-live="polite"></main>
+
+<footer>
+  <div id="quota"></div>
+  <form id="composer">
+    <button type="button" id="voiceModeBtn" aria-label="وضع الصوت الكامل" aria-pressed="false" title="وضع الصوت الكامل: اتكلم واسمع الرد">◉</button>
+    <button type="button" id="micBtn" aria-label="اتكلم بصوتك">🎤</button>
+    <textarea id="input" rows="1" placeholder="اكتب أو اتكلم…"></textarea>
+    <button type="submit" id="sendBtn" aria-label="إرسال">➤</button>
+  </form>
+</footer>
+<script src="skills.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
