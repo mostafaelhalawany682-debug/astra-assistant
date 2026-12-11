@@ -20,7 +20,6 @@ main{flex:1;overflow-y:auto;padding:26px 16px 20px;max-width:780px;width:100%;ma
 .hero{text-align:center;padding:64px 10px 10px}.hero h1{font-size:44px;font-weight:650;letter-spacing:-.035em;margin-bottom:12px}.hero p{color:var(--muted);line-height:1.9}
 
 footer{padding:8px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 24%)}
-#quota{text-align:center;color:var(--muted);font-size:12px;margin-bottom:7px;min-height:14px}
 #composer{display:flex;gap:7px;max-width:780px;margin:0 auto;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:var(--shadow)}
 #input{flex:1;background:transparent;border:0;color:var(--ink);padding:11px 10px;font-size:16px;resize:none;max-height:120px;font-family:inherit;line-height:1.5}#input:focus{outline:none}#input::placeholder{color:var(--muted)}
 #micBtn,#voiceModeBtn,#sendBtn{width:44px;height:44px;border-radius:50%;border:none;font-size:18px;cursor:pointer;flex:none;display:grid;place-items:center}
@@ -76,3 +75,6 @@ body[data-logo="speaking"] .astra-logo .logo-mouth{animation:astra-talk .5s ease
 body.logo-glow .astra-logo{animation:astra-glow 1.3s ease-out}
 body.logo-glow .astra-logo .logo-body{animation:astra-happy 1.1s ease-out}
 @media(prefers-reduced-motion:reduce){.astra-logo *{animation:none!important}body.logo-glow .astra-logo{animation:none!important}}
+
+.invite-box{margin:8px 0 4px}
+.invite-box input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px;direction:ltr;text-align:left}

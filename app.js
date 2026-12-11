@@ -2,7 +2,6 @@
 "use strict";
 const $=s=>document.querySelector(s);
 const chat=$("#chat"),input=$("#input"),drawer=$("#drawer"),scrim=$("#scrim");
-const DAILY_LIMIT=30;
 let skill=null; // المهارة الحالية
 let convo={id:Date.now(),title:"محادثة جديدة",messages:[]};
 let history=[];
@@ -14,14 +13,6 @@ function glowLogo(){document.body.classList.remove("logo-glow");void document.bo
 setLogo("idle");
 try{history=JSON.parse(localStorage.getItem("astra_history")||localStorage.getItem("khallasly_history")||"[]")}catch(e){history=[]}
 
-function quotaLeft(){
-  const today=new Date().toISOString().slice(0,10);
-  let q={};try{q=JSON.parse((localStorage.getItem("astra_quota")||localStorage.getItem("khallasly_quota"))||"{}")}catch(e){}
-  if(q.day!==today)q={day:today,used:0};
-  return {q,left:Math.max(0,DAILY_LIMIT-q.used)};
-}
-function bumpQuota(){const{q}=quotaLeft();q.used++;localStorage.setItem("astra_quota",JSON.stringify(q));renderQuota();}
-function renderQuota(){$("#quota").textContent="رسائل مجانية النهارده: "+quotaLeft().left+" من "+DAILY_LIMIT;}
 
 function saveFeedback(text,value,buttons){
   let all=[];try{all=JSON.parse(localStorage.getItem("astra_feedback")||"[]")}catch(e){}
@@ -192,7 +183,6 @@ $("#menuBtn").onclick=openDrawer;$("#closeDrawer").onclick=closeDrawer;scrim.onc
 $("#newBtn").onclick=()=>{skill=null;convo={id:Date.now(),title:"محادثة جديدة",messages:[]};hero();};
 
 async function send(text){
-  if(quotaLeft().left<=0){addMsg("bot","خلصت رسائلك المجانية النهارده 🙏 ارجع بكرة ونكمل، الحد ده عشان الخدمة تفضل مجانية للكل.");return;}
   addMsg("user",text);
   const detected=detectSkill(text);
   if(detected)skill=detected;
@@ -212,7 +202,6 @@ async function send(text){
       return;
     }
     if(!r.ok||!data.reply)throw new Error(data.error||r.status);
-    bumpQuota();
     addMsg("bot",data.reply);
     convo.messages.push({role:"assistant",content:data.reply});save();
     if(voiceMode)speak(data.reply,()=>{if(voiceMode)startListening(true);});
@@ -269,5 +258,49 @@ voiceModeBtn.onclick=()=>{
   setVoiceMode(true);startListening(true);
 };
 
-renderHistory();renderQuota();renderMemory();hero();
+
+function inviteCode(){
+  let c=localStorage.getItem("astra_invite_code");
+  if(!c){c=Math.random().toString(36).slice(2,10);localStorage.setItem("astra_invite_code",c);}
+  return c;
+}
+function renderInvite(){
+  const code=inviteCode();
+  const link=location.origin+location.pathname+"?ref="+code;
+  const input=$("#inviteLink");if(input)input.value=link;
+  let count=parseInt(localStorage.getItem("astra_invites_count")||"0",10)||0;
+  const el=$("#inviteCount");if(el)el.textContent="دعواتك: "+count;
+  return link;
+}
+(function trackInvite(){
+  try{
+    const ref=new URLSearchParams(location.search).get("ref");
+    if(!ref)return;
+    if(ref===inviteCode()){
+      if(!sessionStorage.getItem("astra_ref_seen")){
+        sessionStorage.setItem("astra_ref_seen","1");
+        const n=(parseInt(localStorage.getItem("astra_invites_count")||"0",10)||0)+1;
+        localStorage.setItem("astra_invites_count",String(n));
+      }
+    }else if(!localStorage.getItem("astra_invited_by")){
+      localStorage.setItem("astra_invited_by",ref);
+    }
+  }catch(e){}
+})();
+
+$("#inviteCopy").onclick=async()=>{
+  const link=renderInvite();
+  try{await navigator.clipboard.writeText(link);$("#inviteCopy").textContent="اتنسخ ✓";}
+  catch(e){$("#inviteLink").select();document.execCommand("copy");$("#inviteCopy").textContent="اتنسخ ✓";}
+  setTimeout(()=>$("#inviteCopy").textContent="نسخ الرابط",2000);
+};
+$("#inviteShare").onclick=async()=>{
+  const link=renderInvite();
+  const text="جرّب Astra، مساعد ذكي بيرد بلغتك ولهجتك وبيساعدك تخلص مهامك: "+link;
+  try{
+    if(navigator.share)await navigator.share({title:"Astra",text:text,url:link});
+    else{await navigator.clipboard.writeText(text);$("#inviteShare").textContent="اتنسخ ✓";setTimeout(()=>$("#inviteShare").textContent="مشاركة",2000);}
+  }catch(e){}
+};
+renderHistory();renderMemory();renderInvite();hero();
 })();

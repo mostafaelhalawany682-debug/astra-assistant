@@ -31,6 +31,16 @@
     </div>
     <p class="memory-status" id="memoryStatus" aria-live="polite"></p>
   </div>
+  <div class="drawer-head" style="margin-top:18px"><strong>ادعُ أصحابك</strong></div>
+  <div class="invite-box">
+    <p class="memory-note">شارك رابطك الشخصي، وكل حد يدخل منه يتحسب دعوة منك. الاستخدام مفتوح للكل، بلا حسابات.</p>
+    <input id="inviteLink" type="text" readonly aria-label="رابط الدعوة الشخصي">
+    <div class="memory-actions">
+      <button type="button" id="inviteCopy">نسخ الرابط</button>
+      <button type="button" id="inviteShare">مشاركة</button>
+    </div>
+    <p class="memory-status" id="inviteCount" aria-live="polite"></p>
+  </div>
   <div class="drawer-head" style="margin-top:18px"><strong>محادثاتي</strong></div>
   <div id="history"></div>
   <p class="privacy">🔒 خصوصيتك: محادثاتك وذاكرتك محفوظة محلياً على جهازك بس. أسئلتك قد تمر على مزودي ذكاء اصطناعي خارجيين عشان يردوا عليك، فما تبعتش بيانات حساسة زي كلمات سر أو أرقام بطاقات أو أرقام قومية.</p>
@@ -40,7 +50,6 @@
 <main id="chat" aria-live="polite"></main>
 
 <footer>
-  <div id="quota"></div>
   <form id="composer">
     <button type="button" id="voiceModeBtn" aria-label="وضع الصوت الكامل" aria-pressed="false" title="وضع الصوت الكامل: اتكلم واسمع الرد">◉</button>
     <button type="button" id="micBtn" aria-label="اتكلم بصوتك">🎤</button>
