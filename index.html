@@ -125,6 +125,34 @@
     </div>
     <p class="memory-note">الإيميل هو أول ربط حقيقي وبيشتغل بعد إعداد Google Client ID. مهام Antigravity وGitHub وكانفا وفيجما وكاب كات وكلود وتطوير الحسابات والبورتفوليو والتقديم على الشغل بتتعمل هنا جوه المحادثة من غير ربط، ومفيش تنفيذ برّه التطبيق غير بموافقتك الصريحة على كل تنفيذ.</p>
   </div>
+  <div class="drawer-head" style="margin-top:18px"><strong>حسابي</strong></div>
+  <div class="memory-box" id="accountBox">
+    <p class="memory-note" id="accountServerStatus" aria-live="polite"></p>
+    <div id="accountForm">
+      <label>الإيميل<input id="accountEmail" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com"></label>
+      <label>كلمة السر<input id="accountPassword" type="password" autocomplete="current-password" placeholder="كلمة سر حسابك"></label>
+      <div class="memory-actions">
+        <button type="button" id="accountSignIn">تسجيل الدخول</button>
+        <button type="button" id="accountSignUp">حساب جديد</button>
+      </div>
+    </div>
+    <div id="accountSigned" hidden>
+      <div id="accountRedeem" hidden>
+        <label>رابط أو كود الدعوة<input id="accountInviteCode" type="text" dir="ltr" placeholder="الصق رابط الدعوة هنا"></label>
+        <button type="button" id="accountRedeemBtn">فعّل حسابي بالدعوة</button>
+      </div>
+      <button type="button" id="accountSignOut">تسجيل الخروج</button>
+    </div>
+    <p class="memory-note"><a href="home.html">عن Astra</a> · <a href="privacy.html">سياسة الخصوصية</a></p>
+  </div>
+  <div class="drawer-head" style="margin-top:18px"><strong>مركز الموافقات</strong></div>
+  <div class="connect-box">
+    <p class="memory-note">أي تنفيذ بره المحادثة (إرسال، نشر، رفع) بيقف هنا الأول، ولا يتم إلا بموافقتك الصريحة على كل طلب.</p>
+    <div id="approvalsList"></div>
+    <div class="drawer-head" style="margin-top:14px"><strong>سجل النشاط</strong></div>
+    <div id="activityList"></div>
+    <button type="button" id="clearActivity">مسح سجل النشاط من جهازي</button>
+  </div>
   <div class="drawer-head" style="margin-top:18px"><strong>دعواتي</strong></div>
   <div class="invite-box">
     <p class="memory-note">الدخول لـAstra بالدعوة. كل مستخدم له <strong>10 دعوات</strong> يوزعها برابطه الشخصي، وكل حد يسجل من رابطك يتحسب دعوة مستخدمة من العشرة.</p>
@@ -136,7 +164,7 @@
       <button type="button" id="inviteCopy">نسخ الرابط</button>
       <button type="button" id="inviteShare">مشاركة</button>
     </div>
-    <p class="memory-note">في النسخة الحالية التسجيل وعدّ الدعوات محفوظان محلياً على جهازك بس. الحفظ الخادمي والحسابات اللي تشتغل من أي جهاز مرحلة تالية، وساعتها هيتأكد العدّ على الخادم.</p>
+    <p class="memory-note" id="inviteServerNote">من غير حساب خادمي، التسجيل وعدّ الدعوات محليان على جهازك بس. سجّل بحسابك من قسم «حسابي» عشان العدّ يبقى خادمياً ويشتغل من أي جهاز.</p>
   </div>
   <div class="drawer-head" style="margin-top:18px"><strong>محادثاتي</strong></div>
   <div id="history"></div>
@@ -170,6 +198,8 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js"></script>
 <script src="skills.js"></script>
+<script src="tools.js"></script>
+<script src="auth.js"></script>
 <script src="gmail.js"></script>
 <script src="app.js"></script>
 </body>

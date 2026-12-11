@@ -135,3 +135,12 @@ body.logo-glow .astra-logo .logo-body{animation:astra-happy 1.1s ease-out}
 .gmail-label{display:grid;gap:6px;color:var(--muted);font-size:13px}
 .gmail-review{display:grid;gap:8px;border:1px solid #c9a227;border-radius:14px;padding:12px;background:var(--surface)}
 #gmailSendBtn{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
+
+/* الحساب الخادمي ومركز الموافقات وسجل النشاط */
+.memory-box input[type="email"],.memory-box input[type="password"]{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--ink);padding:10px 12px;font:inherit;font-size:14px}
+#accountForm,#accountSigned,#accountRedeem{display:grid;gap:10px}
+#accountForm label,#accountRedeem label{display:grid;gap:6px;color:var(--muted);font-size:13px}
+#accountSignIn,#accountRedeemBtn{background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:999px;padding:9px 10px;cursor:pointer;font-size:13px}
+#accountSignUp,#accountSignOut,#clearActivity{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:9px 10px;cursor:pointer;font-size:13px}
+#approvalsList{display:grid;gap:10px}
+#activityList{display:grid;gap:4px}

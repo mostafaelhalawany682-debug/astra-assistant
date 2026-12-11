@@ -377,15 +377,19 @@
     btn.disabled = true;
     setNote("بنجهّز مسودة الرد… محتوى الرسالة دي هيروح لمزود الذكاء الاصطناعي لصياغة المسودة بس.");
     var hint = $("gmailHint").value.trim();
-    var system = (global.ASTRA_BASE || "") +
-      " مهمتك هنا تجهيز مسودة رد على إيميل فقط: اكتب نص الرد الجاهز للإرسال بنفس لغة الرسالة الأصلية ولهجتها، مهذباً وواضحاً ومختصراً، من غير عنوان ومن غير شرح ومن غير ادعاء أنك أرسلت شيئاً. المستخدم هيراجع المسودة ويوافق بنفسه قبل أي إرسال.";
+    // برومبت النظام خادمي فقط: نطلب المهمة بالاسم، لا بنص برومبت من العميل.
     var content = "جهّز مسودة رد على الإيميل ده.\nمن: " + selected.from +
       "\nالعنوان: " + selected.subject + "\n\n" + (selected.body || selected.snippet).slice(0, 3200) +
       (hint ? "\n\nالمستخدم عاوز الرد يقول: " + hint.slice(0, 500) : "");
-    fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ system: system.slice(0, 6000), messages: [{ role: "user", content: content }] })
+    var sessionPromise = global.AstraAuth ? global.AstraAuth.getSession() : Promise.resolve(null);
+    sessionPromise.then(function (session) {
+      var headers = { "Content-Type": "application/json" };
+      if (session) headers.Authorization = "Bearer " + session.access_token;
+      return fetch("/api/chat", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({ task: "gmail-draft", messages: [{ role: "user", content: content }] })
+      });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (!r.ok || !data.reply) throw new Error(data.error || "تعذر تجهيز المسودة");
@@ -424,9 +428,30 @@
     }
     var btn = $("gmailSendBtn");
     btn.disabled = true;
-    // الموافقة الصريحة على هذا الرد بعينه، مربوطة ببصمة نصه.
+    // الموافقة الصريحة على هذا الرد بعينه، مربوطة ببصمة نصه، وتمر عبر
+    // محرك الأدوات ومركز الموافقات وسجل النشاط قبل أي إرسال.
     var approval = createApproval(reviewedDraft);
+    var summary = "إرسال رد إيميل إلى " + reviewedDraft.to + " — " + reviewedDraft.subject;
+    if (global.AstraTools && global.AstraToolEngine) {
+      try {
+        var req = global.AstraToolEngine.requestApproval("gmail.send_reply", summary, reviewedDraft);
+        global.AstraToolEngine.decide(req.id, true);
+        global.AstraToolEngine.assertExecutable("gmail.send_reply", req, reviewedDraft);
+        if (global.AstraAuth) {
+          global.AstraAuth.syncToolEvent({ action: "request_approval", toolId: "gmail.send_reply", summary: summary, fingerprint: req.fingerprint });
+          global.AstraAuth.syncToolEvent({ action: "decide", toolId: "gmail.send_reply", summary: summary, fingerprint: req.fingerprint, approved: true });
+        }
+      } catch (e) {
+        btn.disabled = false;
+        setNote(e.message);
+        return;
+      }
+    }
     client.sendReply(reviewedDraft, approval).then(function () {
+      if (global.AstraToolEngine) {
+        global.AstraToolEngine.logActivity("tool_executed", { toolId: "gmail.send_reply", summary: summary });
+        if (global.AstraAuth) global.AstraAuth.syncToolEvent({ action: "log_activity", toolId: "gmail.send_reply", type: "tool_executed", summary: summary });
+      }
       reviewedDraft = null;
       $("gmailReview").hidden = true;
       $("gmailDraft").value = "";

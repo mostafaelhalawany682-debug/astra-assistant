@@ -120,9 +120,24 @@ function memoryContext(){
   if(m.preferences)parts.push("تفضيلات المستخدم: "+m.preferences);
   return parts.length?"\n\nذاكرة محلية صرّح المستخدم باستخدامها:\n- "+parts.join("\n- ")+"\nاستخدمها فقط عند الحاجة وبلا إفراط في ذكرها.":"";
 }
-function currentSystem(){
-  const skillInstruction=skill?"\n\nتوجيه داخلي: طبّق مهارة «"+skill.name+"» تلقائياً لأنها تناسب قصد العميل. اذكر باختصار وبشكل طبيعي في بداية ردك أنك تستخدم هذه المهارة، بنفس لغة العميل ولهجته، ثم قدّم النتيجة. لا تعرض قائمة مهارات ولا تطلب منه اختيار مهارة.":"";
-  return (skill?skill.system:window.ASTRA_BASE)+skillInstruction+memoryContext();
+// برومبت النظام يُبنى على الخادم فقط: العميل يرسل معرّف المهارة وبيانات
+// الذاكرة المصرح بها، ولا يرسل أي نص برومبت.
+function memoryPayload(){
+  const m=loadMemory();
+  if(!m.enabled)return null;
+  const out={};
+  if(m.name)out.name=m.name;
+  if(m.job)out.job=m.job;
+  if(m.preferences)out.preferences=m.preferences;
+  return Object.keys(out).length?out:null;
+}
+async function authHeaders(){
+  const headers={"Content-Type":"application/json"};
+  if(window.AstraAuth){
+    const session=await window.AstraAuth.getSession().catch(()=>null);
+    if(session)headers.Authorization="Bearer "+session.access_token;
+  }
+  return headers;
 }
 $("#memorySave").onclick=()=>{
   const enabled=$("#memoryEnabled").checked;
@@ -130,11 +145,17 @@ $("#memorySave").onclick=()=>{
   const m={enabled:true,name:$("#memoryName").value.trim().slice(0,120),job:$("#memoryJob").value.trim().slice(0,160),preferences:$("#memoryPrefs").value.trim().slice(0,600)};
   localStorage.setItem("astra_memory",JSON.stringify(m));
   $("#memoryStatus").textContent="اتحفظت محلياً على جهازك ✓";
+  if(window.AstraAuth&&window.AstraAuth.configured()){
+    window.AstraAuth.saveMemory(m).then(()=>{
+      $("#memoryStatus").textContent="اتحفظت على جهازك وحسابك ✓ وتشتغل من أي جهاز.";
+    }).catch(()=>{});
+  }
 };
 $("#memoryClear").onclick=()=>{
   localStorage.removeItem("astra_memory");
   $("#memoryEnabled").checked=false;$("#memoryName").value="";$("#memoryJob").value="";$("#memoryPrefs").value="";
   $("#memoryStatus").textContent="اتمسحت الذاكرة من جهازك ✓";
+  if(window.AstraAuth&&window.AstraAuth.configured())window.AstraAuth.clearMemory().catch(()=>{});
 };
 $("#memoryEnabled").onchange=e=>{
   const m=loadMemory();m.enabled=e.target.checked;
@@ -253,8 +274,8 @@ async function send(text){
   setLogo("thinking");
   $("#sendBtn").disabled=true;
   try{
-    const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({system:currentSystem(),messages:convo.messages.slice(-20)})});
+    const r=await fetch("/api/chat",{method:"POST",headers:await authHeaders(),
+      body:JSON.stringify({skillId:skill?skill.id:null,memory:memoryPayload(),messages:convo.messages.slice(-20)})});
     const data=await r.json().catch(()=>({}));
     typing.remove();
     if(r.status===503||data.error==="setup"){
@@ -262,6 +283,18 @@ async function send(text){
       addMsg("bot",setupText);
       if(voiceMode)speak(setupText,()=>{if(voiceMode)startListening(true);});
       return;
+    }
+    if(data.error==="auth_required"||data.error==="auth_invalid"){
+      const t="سجّل دخولك بحسابك من القائمة الجانبية الأول عشان أكمل معاك.";
+      addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
+    }
+    if(data.error==="invite_required"){
+      const t="حسابك لسه ما استبدلش دعوة. ادخل كود دعوتك من قسم الحساب في القائمة الجانبية.";
+      addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
+    }
+    if(data.error==="rate_limit"){
+      const t="وصلت لحد الاستخدام المؤقت. جرّب تاني بعد شوية.";
+      addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
     }
     if(!r.ok||!data.reply)throw new Error(data.error||r.status);
     addMsg("bot",data.reply);
@@ -461,5 +494,131 @@ $("#inviteShare").onclick=async()=>{
     else{await navigator.clipboard.writeText(text);$("#inviteShare").textContent="اتنسخ ✓";setTimeout(()=>$("#inviteShare").textContent="مشاركة",2000);}
   }catch(e){}
 };
+
+// محرك الأدوات ومركز الموافقات وسجل النشاط
+if(window.AstraTools){
+  window.AstraToolEngine=window.AstraTools.createEngine({onEvent:()=>renderApprovals()});
+}
+function renderApprovals(){
+  const box=$("#approvalsList"),act=$("#activityList");
+  if(!box||!window.AstraToolEngine)return;
+  const pending=window.AstraToolEngine.pendingApprovals();
+  box.innerHTML=pending.length?"":"<p class='memory-note'>مفيش طلبات موافقة معلّقة. أي تنفيذ بره المحادثة هيظهر هنا الأول لموافقتك.</p>";
+  pending.forEach(req=>{
+    const d=document.createElement("div");d.className="connect-card";
+    const head=document.createElement("div");head.className="connect-card-head";
+    const name=document.createElement("span");name.textContent=req.toolName;
+    const st=document.createElement("span");st.className="connect-status";st.textContent="بانتظار موافقتك";
+    head.append(name,st);
+    const sum=document.createElement("p");sum.textContent=req.summary;
+    const actions=document.createElement("div");actions.className="memory-actions";
+    const yes=document.createElement("button");yes.type="button";yes.textContent="أوافق";
+    const no=document.createElement("button");no.type="button";no.textContent="أرفض";
+    const decide=approved=>{
+      window.AstraToolEngine.decide(req.id,approved);
+      if(window.AstraAuth)window.AstraAuth.syncToolEvent({action:"decide",toolId:req.toolId,summary:req.summary,fingerprint:req.fingerprint,approved});
+      renderApprovals();
+    };
+    yes.onclick=()=>decide(true);no.onclick=()=>decide(false);
+    actions.append(yes,no);d.append(head,sum,actions);box.appendChild(d);
+  });
+  if(act){
+    const items=window.AstraToolEngine.activity().slice(-12).reverse();
+    act.innerHTML=items.length?"":"<p class='memory-note'>لسه مفيش نشاط مسجل.</p>";
+    items.forEach(e=>{
+      const p=document.createElement("p");p.className="memory-note";
+      p.textContent=new Date(e.at).toLocaleString()+" — "+(e.summary||e.type);
+      act.appendChild(p);
+    });
+  }
+}
+const clearActivityBtn=$("#clearActivity");
+if(clearActivityBtn)clearActivityBtn.onclick=()=>{
+  if(window.AstraToolEngine)window.AstraToolEngine.clearActivity();
+  renderApprovals();
+};
+
+// الحساب الخادمي (Supabase) عند إعداده؛ من غيره الوضع المحلي يكمل.
+async function renderAccount(){
+  const box=$("#accountBox");if(!box)return;
+  const status=$("#accountServerStatus");
+  if(!window.AstraAuth||!window.AstraAuth.configured()){
+    if(status)status.textContent="الحسابات الخادمية لسه في الإعداد. تسجيلك ودعواتك محليان على جهازك دلوقتي.";
+    return;
+  }
+  const session=await window.AstraAuth.getSession().catch(()=>null);
+  const form=$("#accountForm"),signed=$("#accountSigned");
+  if(form)form.hidden=!!session;
+  if(signed)signed.hidden=!session;
+  if(!session){
+    if(status)status.textContent="سجّل بحسابك عشان دعواتك وذاكرتك يشتغلوا من أي جهاز.";
+    return;
+  }
+  if(status)status.textContent="مسجل دخول: "+(session.user&&session.user.email||"");
+  try{
+    const stats=await window.AstraAuth.inviteStats();
+    if(stats&&stats.ok){
+      const link=location.origin+location.pathname+"?ref="+stats.code;
+      const linkInput=$("#inviteLink");if(linkInput)linkInput.value=link;
+      const countEl=$("#inviteCount");
+      if(countEl)countEl.textContent="دعوات مستخدمة: "+stats.used+" من "+stats.limit+" · متبقية: "+stats.remaining+" (عدّ خادمي)";
+      const bar=$("#inviteProgressBar");if(bar)bar.style.width=(stats.used/stats.limit*100)+"%";
+      const copyBtn=$("#inviteCopy"),shareBtn=$("#inviteShare");
+      if(copyBtn)copyBtn.disabled=stats.remaining===0;
+      if(shareBtn)shareBtn.disabled=stats.remaining===0;
+      const accStatus=$("#accountStatus");
+      if(accStatus)accStatus.textContent="مسجل بحساب خادمي، ودعواتك محسوبة على الخادم.";
+      const note=$("#inviteServerNote");
+      if(note)note.textContent="رابطك وعدّ دعواتك خادميان وبيشتغلوا من أي جهاز.";
+    }else if(stats&&stats.error==="invite_required"){
+      if(status)status.textContent="مسجل دخول، ولسه محتاج تستبدل دعوة عشان تفعّل حسابك ودعواتك العشرة.";
+      const redeem=$("#accountRedeem");if(redeem)redeem.hidden=false;
+    }
+  }catch(e){}
+  // ذاكرة الحساب تسبق المحلية عند تسجيل الدخول
+  try{
+    const mem=await window.AstraAuth.loadMemory();
+    if(mem){
+      localStorage.setItem("astra_memory",JSON.stringify({
+        enabled:!!mem.enabled,name:mem.name||"",job:mem.job||"",preferences:mem.preferences||""
+      }));
+      renderMemory();
+    }
+  }catch(e){}
+}
+function accountError(e){
+  const status=$("#accountServerStatus");
+  if(status)status.textContent="حصلت مشكلة: "+(e&&e.message||e);
+}
+const signInBtn=$("#accountSignIn"),signUpBtn=$("#accountSignUp"),signOutBtn=$("#accountSignOut"),redeemBtn=$("#accountRedeemBtn");
+if(signInBtn)signInBtn.onclick=async()=>{
+  try{await window.AstraAuth.signIn($("#accountEmail").value.trim(),$("#accountPassword").value);renderAccount();}
+  catch(e){accountError(e);}
+};
+if(signUpBtn)signUpBtn.onclick=async()=>{
+  try{
+    const r=await window.AstraAuth.signUp($("#accountEmail").value.trim(),$("#accountPassword").value);
+    const status=$("#accountServerStatus");
+    if(r.needsEmailConfirm&&status)status.textContent="اتعمل حسابك. أكّد إيميلك من الرسالة اللي وصلتك، وبعدين سجّل دخولك واستبدل دعوتك.";
+    renderAccount();
+  }catch(e){accountError(e);}
+};
+if(signOutBtn)signOutBtn.onclick=async()=>{await window.AstraAuth.signOut();renderAccount();renderInvite();};
+if(redeemBtn)redeemBtn.onclick=async()=>{
+  const raw=$("#accountInviteCode").value.trim();
+  const code=extractInviteCode(raw);
+  if(!code){accountError(new Error("الصق رابط أو كود الدعوة الأول"));return;}
+  try{
+    const r=await window.AstraAuth.redeemInvite(code,$("#gateName")?$("#gateName").value.trim():"");
+    if(!r||!r.ok)throw new Error(r&&r.error==="invite_exhausted"?"الدعوة دي خلصت استخداماتها":
+      r&&r.error==="invite_own"?"ده رابطك أنت، الدخول بدعوة من مستخدم تاني":
+      r&&r.error==="already_registered"?"حسابك مفعّل أصلاً":"رابط الدعوة مش صحيح");
+    saveAccount({registeredAt:new Date().toISOString(),source:"server-invite",inviteLimit:10});
+    const gate=$("#inviteGate");if(gate)gate.hidden=true;
+    renderAccount();renderInvite();
+  }catch(e){accountError(e);}
+};
+renderApprovals();renderAccount();
+
 renderHistory();renderMemory();renderInvite();hero();
 })();
