@@ -74,9 +74,112 @@ function addPagePreview(container,code){
   details.append(summary,pre);box.appendChild(details);
   container.appendChild(box);
 }
+// معاينة الموقع نفسه جوه المحادثة: أي رابط عام في رسالة العميل يظهر
+// كبطاقة فيها الموقع حياً (iframe معزول) ومعلوماته. من غير معرفة مسبقة
+// بالموقع. الأمان: http/https وبورت قياسي بس، بلا بيانات دخول، ورفض
+// المحلي/الخاص ونفس أصل Astra، وإطار sandbox بلا same-origin ولا نماذج
+// ولا نوافذ منبثقة ولا تنقل علوي ولا صلاحيات جهاز، وبلا referrer.
+function extractClientUrls(text){
+  const found=[],seen=new Set(),re=/\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+  let m;
+  while((m=re.exec(String(text||"")))&&found.length<2){
+    let raw=m[0].replace(/[)\]}>.,;:!?؟،؛]+$/u,"");
+    if(/^www\./i.test(raw))raw="https://"+raw;
+    try{const u=new URL(raw);if(!seen.has(u.href)){seen.add(u.href);found.push(u.href);}}catch(e){}
+  }
+  return found;
+}
+function previewSafety(raw){
+  let url;try{url=new URL(raw);}catch(e){return{embed:false,open:false,note:"رابط غير صالح."};}
+  if(url.protocol!=="http:"&&url.protocol!=="https:")return{embed:false,open:false,note:"رابط غير مدعوم للمعاينة."};
+  if(url.username||url.password)return{embed:false,open:false,note:"رابط فيه بيانات دخول — مش هنعاينه جوه."};
+  const port=url.port?Number(url.port):(url.protocol==="https:"?443:80);
+  if((url.protocol==="https:"&&port!==443)||(url.protocol==="http:"&&port!==80))
+    return{embed:false,open:true,url:url,note:"بورت غير قياسي — افتحه من الزرار."};
+  const host=url.hostname.toLowerCase().replace(/\.$/,"");
+  if(url.origin===location.origin)return{embed:false,open:true,url:url,note:"ده Astra نفسه."};
+  const v4=host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if(v4){
+    const a=Number(v4[1]),b=Number(v4[2]);
+    const priv=a===0||a===10||a===127||(a===100&&b>=64&&b<=127)||(a===169&&b===254)||
+      (a===172&&b>=16&&b<=31)||(a===192&&b===168)||a>=224;
+    if(priv)return{embed:false,open:false,note:"عنوان خاص أو محلي — مش هنعاينه جوه."};
+  }else if(host.includes(":")){
+    if(!/^[23][0-9a-f]{3}:/.test(host)||host.startsWith("2001:db8"))
+      return{embed:false,open:false,note:"عنوان خاص أو محلي — مش هنعاينه جوه."};
+  }else if(!host.includes(".")||host==="localhost"||/\.(localhost|local|internal|home|lan|corp|intranet)$/.test(host)){
+    return{embed:false,open:false,note:"عنوان خاص أو محلي — مش هنعاينه جوه."};
+  }
+  if(location.protocol==="https:"&&url.protocol==="http:")
+    return{embed:false,open:true,url:url,note:"رابط غير آمن (http) — افتحه من الزرار."};
+  return{embed:true,open:true,url:url,note:""};
+}
+function addSitePreview(container,raw,options){
+  const safety=previewSafety(raw);
+  const url=safety.url||null;
+  const box=document.createElement("div");box.className="site-card";box.dataset.requested=raw;
+  const head=document.createElement("div");head.className="site-card-head";
+  const title=document.createElement("strong");title.className="site-title";
+  title.textContent=url?url.hostname.replace(/^www\./,""):"رابط";
+  const badge=document.createElement("span");badge.className="site-badge";badge.textContent="معاينة موقع";
+  head.append(title,badge);box.appendChild(head);
+  const desc=document.createElement("p");desc.className="site-desc";
+  desc.textContent=safety.embed?((options&&options.history)?"معاينة الموقع.":"بجيب معلوماته…"):safety.note;
+  box.appendChild(desc);
+  const urlLine=document.createElement("p");urlLine.className="site-url";urlLine.dir="ltr";
+  urlLine.textContent=raw;box.appendChild(urlLine);
+  let frame=null,toggleBtn=null;
+  if(safety.embed&&url){
+    frame=document.createElement("iframe");
+    frame.className="site-frame";frame.title="معاينة "+url.hostname;
+    frame.setAttribute("sandbox","allow-scripts");
+    frame.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; display-capture 'none'");
+    frame.referrerPolicy="no-referrer";frame.loading="lazy";frame.src=url.href;
+    box.appendChild(frame);
+    const note=document.createElement("p");note.className="site-note";
+    note.textContent="لو المعاينة فاضية، الموقع مانع التضمين — افتحه من الزرار.";
+    box.appendChild(note);
+  }
+  const actions=document.createElement("div");actions.className="site-actions";
+  if(frame){
+    toggleBtn=document.createElement("button");toggleBtn.type="button";toggleBtn.textContent="إخفاء المعاينة";
+    toggleBtn.onclick=()=>{frame.hidden=!frame.hidden;toggleBtn.textContent=frame.hidden?"إظهار المعاينة":"إخفاء المعاينة";};
+    actions.appendChild(toggleBtn);
+  }
+  if(safety.open&&url){
+    const open=document.createElement("a");open.className="site-open";
+    open.href=url.href;open.target="_blank";open.rel="noopener noreferrer";open.textContent="فتح الموقع ↗";
+    actions.appendChild(open);
+  }
+  const copyBtn=document.createElement("button");copyBtn.type="button";copyBtn.textContent="نسخ الرابط";
+  copyBtn.onclick=()=>copyText(raw,copyBtn,"نسخ الرابط");
+  actions.appendChild(copyBtn);box.appendChild(actions);
+  container.appendChild(box);
+  return box;
+}
+function enrichSitePreviews(cards,sources){
+  (cards||[]).forEach(card=>{
+    const source=(sources||[]).find(s=>s&&(s.requestedUrl===card.dataset.requested||s.url===card.dataset.requested));
+    if(!source)return;
+    if(source.title)card.querySelector(".site-title").textContent=source.title;
+    const desc=card.querySelector(".site-desc");
+    if(desc)desc.textContent=source.description||"فتحت الموقع، والمعلومات في الرد تحت.";
+    const open=card.querySelector(".site-open");
+    if(open&&source.url&&previewSafety(source.url).open)open.href=source.url;
+    if(source.embeddable===false){
+      const frame=card.querySelector(".site-frame");
+      if(frame)frame.hidden=true;
+      const note=card.querySelector(".site-note");
+      if(note)note.textContent="الموقع مانع المعاينة جوه — افتحه من الزرار، ومعلوماته في الرد.";
+      const toggle=card.querySelector(".site-actions button");
+      if(toggle&&/المعاينة/.test(toggle.textContent))toggle.hidden=true;
+    }
+  });
+}
 function addMsg(role,text,options){
   const d=document.createElement("div");d.className="msg "+role;
   const body=document.createElement("div");body.textContent=text;d.appendChild(body);
+  if(role==="user")extractClientUrls(text).forEach(u=>addSitePreview(d,u,options));
   if(role==="bot"&&!(options&&options.plain)){
     const pageCode=extractPageHtml(text);
     if(pageCode)addPagePreview(d,pageCode);
@@ -174,7 +277,7 @@ function renderHistory(){
   const box=$("#history");box.innerHTML=history.length?"":"<p class='privacy'>لسه مفيش محادثات محفوظة.</p>";
   history.forEach(h=>{
     const b=document.createElement("button");b.className="hist";b.textContent=h.title;
-    b.onclick=()=>{convo=h;skill=null;chat.innerHTML="";h.messages.forEach(m=>addMsg(m.role==="user"?"user":"bot",m.content));closeDrawer();};
+    b.onclick=()=>{convo=h;skill=null;chat.innerHTML="";h.messages.forEach(m=>addMsg(m.role==="user"?"user":"bot",m.content,{history:true}));closeDrawer();};
     box.appendChild(b);
   });
 }
@@ -258,7 +361,9 @@ $("#menuBtn").onclick=openDrawer;$("#closeDrawer").onclick=closeDrawer;scrim.onc
 $("#newBtn").onclick=()=>{skill=null;convo={id:Date.now(),title:"محادثة جديدة",messages:[]};hero();};
 
 async function send(text){
-  addMsg("user",text);
+  const userEl=addMsg("user",text);
+  const siteCards=[...userEl.querySelectorAll(".site-card")];
+  let siteEnriched=false;
   const detected=detectSkill(text);
   if(detected)skill=detected;
   convo.messages.push({role:"user",content:text});save();
@@ -289,6 +394,7 @@ async function send(text){
       addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
     }
     if(!r.ok||!data.reply)throw new Error(data.error||r.status);
+    enrichSitePreviews(siteCards,data.sources);siteEnriched=true;
     let reply=data.reply;
     const source=data.sources&&data.sources[0];
     if(source&&source.url&&!reply.includes(source.url))reply+="\n\nالمصدر: "+source.url;
@@ -300,7 +406,13 @@ async function send(text){
     const errText="الاتصال وقع. جرّب تاني.";
     addMsg("bot",errText);
     if(voiceMode)speak(errText,()=>{if(voiceMode)startListening(true);});
-  }finally{$("#sendBtn").disabled=false;if(!voiceMode||!recognition)setLogo("idle");glowLogo();}
+  }finally{
+    if(!siteEnriched)siteCards.forEach(card=>{
+      const desc=card.querySelector(".site-desc");
+      if(desc&&desc.textContent==="بجيب معلوماته…")desc.textContent="المعاينة قدامك. المعلومات ما وصلتش دلوقتي.";
+    });
+    $("#sendBtn").disabled=false;if(!voiceMode||!recognition)setLogo("idle");glowLogo();
+  }
 }
 $("#composer").addEventListener("submit",e=>{
   e.preventDefault();const t=input.value.trim();if(!t)return;
