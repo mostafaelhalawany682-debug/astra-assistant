@@ -33,7 +33,7 @@
   </div>
   <div class="drawer-head" style="margin-top:18px"><strong>اربط برامجك</strong></div>
   <div class="connect-box">
-    <p class="memory-note">اربط برامجك عشان Astra يساعدك فيها: يجهّز الرد أو المنشور أو الصفحة ويعرضه عليك الأول. الربط بيكون بإذنك أنت، وAstra <strong>لا ينفّذ أي حاجة إلا بموافقتك الصريحة على كل تنفيذ</strong>، وتقدر تفصل أي ربط في أي وقت.</p>
+    <p class="memory-note">مهام برامج كتير Astra يعملها لك <strong>هنا جوه المحادثة من غير أي ربط</strong>: يبني تطبيق، يجهّز GitHub، يصمم، يرسم واجهة، يجهّز مونتاج، ويكتب ويبرمج. الربط بيكون بس لما التنفيذ يحصل جوه حسابك أنت، وبيكون بإذنك، وAstra <strong>لا ينفّذ أي حاجة بره المحادثة إلا بموافقتك الصريحة على كل تنفيذ</strong>، وتقدر تفصل أي ربط في أي وقت.</p>
     <div class="connect-card" id="gmailCard">
       <div class="connect-card-head"><span>✉️ الإيميل</span><span class="connect-status" id="gmailConnStatus">غير مربوط</span></div>
       <p id="gmailStatus">اربط إيميلك بجوجل بإذنك. Astra يقرأ أحدث الرسائل ويجهّز الردود، وما يبعتش أي رد غير بموافقتك الصريحة على كل رد.</p>
@@ -76,29 +76,54 @@
     <div class="connect-card">
       <div class="connect-card-head"><span>🌐 عمل صفحة برابط حي</span><span class="connect-status">غير مربوط</span></div>
       <p>يجهّز لك صفحة كاملة من المحادثة تعاينها وتنسخها وتنزّلها دلوقتي، والنشر برابط حي مرحلة جاية وبموافقتك قبل أي نشر.</p>
-      <button type="button" id="connectPageBtn">اطلب صفحة من المحادثة</button>
+      <button type="button" data-chat-prompt="اعمل لي صفحة ">اطلب صفحة من المحادثة</button>
     </div>
     <div class="connect-card">
-      <div class="connect-card-head"><span>🎨 كانفا</span><span class="connect-status">غير مربوط</span></div>
-      <p>يجهّز أفكار ونصوص التصميمات والمنشورات، وما يعملش أو يعدّل أي تصميم غير بموافقتك الصريحة.</p>
-      <button type="button" disabled>الربط قريباً</button>
+      <div class="connect-card-head"><span>🎨 كانفا</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يصمم لك منشور أو بوستر هنا: نص وألوان وتخطيط ومعاينة جاهزة تنسخها وتنزّلها، من غير ربط. التنفيذ جوه حساب كانفا بتاعك مرحلة ربط لاحقة وبموافقتك.</p>
+      <button type="button" data-chat-prompt="صمم لي في كانفا: ">اطلب من المحادثة</button>
     </div>
     <div class="connect-card">
-      <div class="connect-card-head"><span>✍️ كلود</span><span class="connect-status">غير مربوط</span></div>
-      <p>يساعد في الكتابة والبرمجة والمهام اللي تحتاج تركيز أعمق، وما ينفّذش أي خطوة غير بموافقتك الصريحة.</p>
-      <button type="button" disabled>الربط قريباً</button>
+      <div class="connect-card-head"><span>✍️ كلود</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يكتب ويبرمج ويحلل بتركيز هنا جوه المحادثة، من غير ربط. ما بيفتحش حساب كلود ولا ينفّذ بره المحادثة.</p>
+      <button type="button" data-chat-prompt="اعمل لي مهمة كلود: ">اطلب من المحادثة</button>
     </div>
     <div class="connect-card">
-      <div class="connect-card-head"><span>🎬 كاب كات</span><span class="connect-status">غير مربوط</span></div>
-      <p>يجهّز خطة المونتاج والقص والترجمة والموسيقى، وما يعدّلش أو يصدّر أي فيديو غير بموافقتك الصريحة.</p>
-      <button type="button" disabled>الربط قريباً</button>
+      <div class="connect-card-head"><span>🎬 كاب كات</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يجهّز خطة المونتاج هنا بالتوقيتات: قص ونصوص وترجمة وموسيقى وخطوات تنفيذ، من غير ربط. تعديل وتصدير الفيديو نفسه بيتم على جهازك.</p>
+      <button type="button" data-chat-prompt="جهز لي مونتاج كاب كات: ">اطلب من المحادثة</button>
     </div>
     <div class="connect-card">
-      <div class="connect-card-head"><span>🧩 فيجما</span><span class="connect-status">غير مربوط</span></div>
-      <p>يجهّز أفكار وهياكل تصميم الواجهات، وما يعملش أو يعدّل أي تصميم غير بموافقتك الصريحة.</p>
-      <button type="button" disabled>الربط قريباً</button>
+      <div class="connect-card-head"><span>🧩 فيجما</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يرسم واجهة تطبيق أو موقع هنا: شاشات ومكونات وألوان ونموذج تعاينه وتنسخه، من غير ربط. التنفيذ جوه حساب فيجما بتاعك مرحلة ربط لاحقة وبموافقتك.</p>
+      <button type="button" data-chat-prompt="صمم لي واجهة فيجما: ">اطلب من المحادثة</button>
     </div>
-    <p class="memory-note">الإيميل هو أول ربط حقيقي وبيشتغل بعد إعداد Google Client ID. باقي البرامج لسه «الربط قريباً»، ومفيش تنفيذ برّه التطبيق غير بموافقتك الصريحة على كل تنفيذ.</p>
+    <div class="connect-card">
+      <div class="connect-card-head"><span>🚀 Antigravity</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يبني لك تطبيق أو موقع من كلامك هنا: خطة وملفات وكود جاهز تعاينه وتنسخه وتنزّله وتعدّل عليه بالكلام، من غير ربط. النشر أو الرفع بره المحادثة بموافقتك الصريحة.</p>
+      <button type="button" data-chat-prompt="ابني لي تطبيق بـ Antigravity: ">اطلب من المحادثة</button>
+    </div>
+    <div class="connect-card">
+      <div class="connect-card-head"><span>🐙 GitHub</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يجهّز لك المستودع هنا: هيكل ملفات وREADME و.gitignore ورسالة commit وأوامر git جاهزة للنسخ، من غير ربط. إنشاء المستودع والرفع على حسابك بموافقتك الصريحة.</p>
+      <button type="button" data-chat-prompt="جهز لي مشروع GitHub: ">اطلب من المحادثة</button>
+    </div>
+    <div class="connect-card">
+      <div class="connect-card-head"><span>📈 تطوير حسابات سوشيال ميديا</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يدقق حسابك ويجهّز بايو جديد وخطة نمو ومحتوى 30 يوم هنا، من غير ربط. تعديل الحساب أو النشر عليه بموافقتك الصريحة.</p>
+      <button type="button" data-chat-prompt="طوّر حسابي على السوشيال ميديا: ">اطلب من المحادثة</button>
+    </div>
+    <div class="connect-card">
+      <div class="connect-card-head"><span>🗂️ عمل بورتفوليو</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يعمل لك معرض أعمالك صفحة كاملة هنا تعاينها وتنسخها وتنزّلها وتعدّل عليها بالكلام. النشر برابط حي بموافقتك الصريحة.</p>
+      <button type="button" data-chat-prompt="اعمل لي بورتفوليو: ">اطلب من المحادثة</button>
+    </div>
+    <div class="connect-card">
+      <div class="connect-card-head"><span>📨 تقديم على شغل ومتابعة طلبات</span><span class="connect-status">يعمل من المحادثة</span></div>
+      <p>يجهّز طلب تقديم مخصصاً لكل وظيفة وسجل متابعة ورسائل متابعة هنا. إرسال أي طلب بره المحادثة بموافقتك الصريحة بعد مراجعتك.</p>
+      <button type="button" data-chat-prompt="جهز لي تقديم على وظيفة: ">اطلب من المحادثة</button>
+    </div>
+    <p class="memory-note">الإيميل هو أول ربط حقيقي وبيشتغل بعد إعداد Google Client ID. مهام Antigravity وGitHub وكانفا وفيجما وكاب كات وكلود وتطوير الحسابات والبورتفوليو والتقديم على الشغل بتتعمل هنا جوه المحادثة من غير ربط، ومفيش تنفيذ برّه التطبيق غير بموافقتك الصريحة على كل تنفيذ.</p>
   </div>
   <div class="drawer-head" style="margin-top:18px"><strong>دعواتي</strong></div>
   <div class="invite-box">

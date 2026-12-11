@@ -209,7 +209,16 @@ const SKILL_KEYWORDS={
   "explain-code":["اشرح الكود","explain this code"],
   "build-app":["بناء موقع","بناء تطبيق","خطة تطبيق","build a website","build an app"],
   "learn-code":["تعلم برمجة","اتعلم برمجة","learn programming","learn coding"],
-  "python":["بايثون","python","pandas"]
+  "python":["بايثون","python","pandas"],
+  "antigravity-build":["antigravity","انتجرافيتي","أنتيجرافيتي","انتيجرافيتي","جوجل انتجرافيتي","ابني تطبيق كامل","build an app for me"],
+  "github-prep":["github","جيت هاب","جيتهاب","مستودع","ريبو","commit","كوميت","readme","gitignore","push الكود"],
+  "canva-design":["canva","كانفا","تصميم كانفا","بوستر","منشور تصميم","poster design"],
+  "figma-ui":["figma","فيجما","واجهة فيجما","تصميم فيجما","تصميم واجهة","واجهة تطبيق","ui design","ux design"],
+  "capcut-edit":["capcut","كاب كات","كابكات","مونتاج كاب كات","ترجمة الفيديو","srt"],
+  "claude-deep":["claude","كلود","كتابة عميقة","تحليل مستند طويل"],
+  "social-grow":["تطوير حسابي","طور حسابي","طوّر حسابي","تطوير حسابات","حساب انستجرام","حساب إنستجرام","حساب فيسبوك","حساب تيك توك","بايو حسابي","زيادة متابعين","نمو الحساب","grow my account","social media account","instagram account"],
+  "portfolio":["بورتفوليو","portfolio","معرض أعمالي","صفحة أعمالي","اعمل بورتفوليو"],
+  "job-apply":["قدم لي على شغل","التقديم على وظيفة","اقدم على وظيفة","أقدم على وظيفة","خطاب تقديم","كفر لتر","cover letter","متابعة طلبات التوظيف","طلبات التوظيف","متابعة طلبات","تابع طلباتي","apply for a job","job application"]
 };
 function normalizeText(t){return String(t||"").toLowerCase().replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");}
 function detectSkill(text){
@@ -225,13 +234,14 @@ function detectSkill(text){
 function openDrawer(){drawer.classList.add("open");scrim.classList.add("show");drawer.setAttribute("aria-hidden","false");}
 function closeDrawer(){drawer.classList.remove("open");scrim.classList.remove("show");drawer.setAttribute("aria-hidden","true");}
 $("#menuBtn").onclick=openDrawer;$("#closeDrawer").onclick=closeDrawer;scrim.onclick=closeDrawer;
-const connectPageBtn=$("#connectPageBtn");
-if(connectPageBtn)connectPageBtn.onclick=()=>{
-  closeDrawer();
-  input.value="اعمل لي صفحة ";
-  input.dispatchEvent(new Event("input"));
-  input.focus();
-};
+document.querySelectorAll("[data-chat-prompt]").forEach(btn=>{
+  btn.onclick=()=>{
+    closeDrawer();
+    input.value=btn.dataset.chatPrompt||"";
+    input.dispatchEvent(new Event("input"));
+    input.focus();
+  };
+});
 $("#newBtn").onclick=()=>{skill=null;convo={id:Date.now(),title:"محادثة جديدة",messages:[]};hero();};
 
 async function send(text){
