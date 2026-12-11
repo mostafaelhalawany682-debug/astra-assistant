@@ -43,7 +43,7 @@ async function callOpenAICompatible(url, key, model, system, messages, extraHead
 
 const PROVIDERS = [
   { name: "gemini", env: "GEMINI_API_KEY", call: (k, s, m) => callGemini(k, s, m) },
-  { name: "groq", env: "GROQ_API_KEY", call: (k, s, m) => callOpenAICompatible("https://api.groq.com/openai/v1/chat/completions", k, process.env.GROQ_MODEL || "llama-3.3-70b-versatile", s, m) },
+  { name: "groq", env: "GROQ_API_KEY", call: (k, s, m) => callOpenAICompatible("https://api.groq.com/openai/v1/chat/completions", k, process.env.GROQ_MODEL || "openai/gpt-oss-120b", s, m) },
   { name: "openrouter", env: "OPENROUTER_API_KEY", call: (k, s, m) => callOpenAICompatible("https://openrouter.ai/api/v1/chat/completions", k, process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free", s, m) },
   { name: "nvidia", env: "NVIDIA_API_KEY", call: (k, s, m) => callOpenAICompatible("https://integrate.api.nvidia.com/v1/chat/completions", k, process.env.NVIDIA_MODEL || "meta/llama-3.3-70b-instruct", s, m) }
 ];
