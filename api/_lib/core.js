@@ -11,6 +11,9 @@ const SKILL_BY_ID = new Map(SKILLS.map(s => [s.id, s]));
 const BASE = global.window.ASTRA_BASE || "";
 const SAFETY = global.window.ASTRA_SAFETY || "";
 
+// بروتوكول تنفيذ موحّد زي الكبار: افهم الهدف، نفّذ اللي يتنفذ جوه
+// المحادثة واعرض النتيجة، والخارجي جهّزه واطلب موافقة قبل تنفيذه.
+const EXECUTION_RULE = "تنفيذ: افهم الهدف من أول مرة ونفّذ مباشرة بالنتيجة الجاهزة. اللي يتنفذ جوه المحادثة اعمله كاملاً هنا؛ والتنفيذ الخارجي (نشر/إرسال/رفع/تقديم) جهّزه بالظبط واطلب موافقة صريحة قبل تنفيذه، ولا تدّعِ أنه تم قبل تأكيد الأداة.";
 const LANGUAGE_RULE = "قاعدة لغة صارمة: رد بنفس لغة ولهجة أحدث إدخال، ولا تبدّلها إلا بطلب صريح أو ترجمة مطلوبة؛ عند المزج اتبع الغالبة.";
 
 // مهام خادمية معرّفة مسبقاً: العميل يطلب المهمة بالاسم، لا بنص برومبت حر.
@@ -48,6 +51,7 @@ function buildSystem(body) {
   }
   if (TASKS[taskId]) system += " " + TASKS[taskId];
   system += memoryBlock(body && body.memory);
+  if (!system.includes("تنفيذ: افهم الهدف")) system += " " + EXECUTION_RULE;
   if (!system.includes("قاعدة لغة صارمة")) system += " " + LANGUAGE_RULE;
   // حواجز الأمان دائماً في النهاية، حتى لو حاول أي محتوى تجاوزها.
   if (SAFETY && !system.endsWith(SAFETY)) system += " " + SAFETY;
@@ -199,7 +203,7 @@ function logUsage(entry) {
 }
 
 module.exports = {
-  BASE, SAFETY, LANGUAGE_RULE, TASKS, SKILLS,
+  BASE, SAFETY, LANGUAGE_RULE, EXECUTION_RULE, TASKS, SKILLS,
   buildSystem, cleanMessages, parseBody, originAllowed, clientIp,
   rateLimited, rateLimitedMemory, verifySession, logUsage,
   supabaseConfigured, supabaseRpc, supabaseInsert
