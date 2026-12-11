@@ -226,9 +226,21 @@ function matchingSnippets(html, url) {
   return out;
 }
 
+// هل الموقع يسمح بتضمينه في معاينة داخل Astra؟ X-Frame-Options أو
+// CSP frame-ancestors من غير * يعني المنع، فنعرض معلوماته وزر فتح بدل إطار فاضي.
+function embeddable(headers) {
+  const h = headers || {};
+  const xfo = String(h["x-frame-options"] || h["X-Frame-Options"] || "").toLowerCase();
+  if (xfo.includes("deny") || xfo.includes("sameorigin")) return false;
+  const csp = String(h["content-security-policy"] || h["Content-Security-Policy"] || "");
+  const directive = csp.split(";").map(s => s.trim()).find(s => /^frame-ancestors\b/i.test(s));
+  if (directive && !/(^|\s)\*(\s|$)/.test(directive)) return false;
+  return true;
+}
+
 function extractContent(raw, contentType, url) {
   if (!/html/i.test(contentType || "")) {
-    return { title: "", text: cleanText(raw).slice(0, MAX_TEXT) };
+    return { title: "", description: "", text: cleanText(raw).slice(0, MAX_TEXT) };
   }
   const title = cleanText((raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "");
   const description = metaContent(raw, ["description", "og:description", "twitter:description"]);
@@ -254,7 +266,11 @@ function extractContent(raw, contentType, url) {
   for (const s of matchingSnippets(raw, url)) parts.push(s);
   for (const s of structured) parts.push(s);
   parts.push(cleanText(body));
-  return { title: ogTitle || title, text: cleanText(parts.join("\n\n")).slice(0, MAX_TEXT) };
+  return {
+    title: ogTitle || title,
+    description: description.slice(0, 300),
+    text: cleanText(parts.join("\n\n")).slice(0, MAX_TEXT)
+  };
 }
 
 async function fetchPublicUrl(rawUrl, options) {
@@ -282,9 +298,12 @@ async function fetchPublicUrl(rawUrl, options) {
       else if (encoding.includes("deflate")) buffer = zlib.inflateSync(buffer, { maxOutputLength: MAX_BYTES });
     } catch (e) { throw new WebFetchError("unsupported"); }
     if (buffer.length > MAX_BYTES) throw new WebFetchError("too_large");
-    const { title, text } = extractContent(decodeBody(buffer, contentType), contentType, url);
+    const { title, description, text } = extractContent(decodeBody(buffer, contentType), contentType, url);
     if (!text && !title) throw new WebFetchError("empty");
-    return { url: url.href, title: title.slice(0, 300), text };
+    return {
+      url: url.href, title: title.slice(0, 300), description, text,
+      embeddable: embeddable(res.headers)
+    };
   }
   throw new WebFetchError("unreachable");
 }
@@ -296,10 +315,14 @@ async function browseLatest(messages, options) {
   const urls = lastUser ? extractUrls(lastUser.content) : [];
   if (!urls.length) return { block: "", sources: [] };
   const results = await Promise.all(urls.map(async url => {
-    try { return { ok: true, ...(await fetchPublicUrl(url, options)) }; }
-    catch (e) { return { ok: false, url, code: e.code || "unreachable" }; }
+    try { return { ok: true, requestedUrl: url, ...(await fetchPublicUrl(url, options)) }; }
+    catch (e) { return { ok: false, url, requestedUrl: url, code: e.code || "unreachable" }; }
   }));
-  const sources = results.filter(r => r.ok).map(r => ({ url: r.url, title: r.title }));
+  // مصادر لبطاقة المعاينة في الواجهة: عنوان ووصف وهل التضمين مسموح.
+  const sources = results.filter(r => r.ok).map(r => ({
+    url: r.url, requestedUrl: r.requestedUrl, title: r.title,
+    description: r.description || "", embeddable: r.embeddable !== false
+  }));
   const parts = results.map(r => r.ok
     ? "المصدر: " + r.url + (r.title ? "\nالعنوان: " + r.title : "") + "\nالنص:\n" + r.text
     : "المصدر: " + r.url + "\nالنتيجة: تعذّر فتح الرابط (" + r.code + ").");
@@ -312,6 +335,6 @@ async function browseLatest(messages, options) {
 
 module.exports = {
   MAX_URLS, MAX_TEXT, WebFetchError,
-  extractUrls, isPublicIp, parsePublicUrl, resolvePublic,
+  extractUrls, isPublicIp, parsePublicUrl, resolvePublic, embeddable,
   extractContent, fetchPublicUrl, browseLatest
 };
