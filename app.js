@@ -262,7 +262,7 @@ async function send(text){
   const detected=detectSkill(text);
   if(detected)skill=detected;
   convo.messages.push({role:"user",content:text});save();
-  const typing=addMsg("bot","بنفّذ…",{plain:true});typing.classList.add("typing");
+  const typing=addMsg("bot",/(?:https?:\/\/|www\.)/i.test(text)?"بفتح الرابط…":"بنفّذ…",{plain:true});typing.classList.add("typing");
   setLogo("thinking");
   $("#sendBtn").disabled=true;
   try{
@@ -289,8 +289,11 @@ async function send(text){
       addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});return;
     }
     if(!r.ok||!data.reply)throw new Error(data.error||r.status);
-    addMsg("bot",data.reply);
-    convo.messages.push({role:"assistant",content:data.reply});save();
+    let reply=data.reply;
+    const source=data.sources&&data.sources[0];
+    if(source&&source.url&&!reply.includes(source.url))reply+="\n\nالمصدر: "+source.url;
+    addMsg("bot",reply);
+    convo.messages.push({role:"assistant",content:reply});save();
     if(voiceMode)speak(data.reply,()=>{if(voiceMode)startListening(true);});
   }catch(e){
     typing.remove();
