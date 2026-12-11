@@ -176,6 +176,100 @@ function enrichSitePreviews(cards,sources){
     }
   });
 }
+
+// تنفيذ مهام حقيقي جوه المحادثة (agent.js): فهم ← تنفيذ بأداة ← نتيجة.
+// التنفيذ الخارجي لا يمر هنا: تجهيز من النموذج ثم بطاقة موافقة صريحة.
+function downloadFile(filename,content,mime){
+  const url=URL.createObjectURL(new Blob([content],{type:mime||"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+function scheduleReminder(reminder){
+  if("Notification"in window&&Notification.permission==="default")Notification.requestPermission().catch(()=>{});
+  setTimeout(()=>{
+    const text="⏰ تذكير: "+reminder.label;
+    addMsg("bot",text);convo.messages.push({role:"assistant",content:text});save();glowLogo();
+    if("Notification"in window&&Notification.permission==="granted"){
+      try{new Notification("Astra",{body:reminder.label});}catch(e){}
+    }
+    if(voiceMode)speak(text);
+  },reminder.delayMs);
+}
+function renderToolResult(exec){
+  const d=document.createElement("div");d.className="msg bot";
+  const card=document.createElement("div");card.className="tool-card";
+  const head=document.createElement("div");head.className="tool-card-head";
+  const title=document.createElement("strong");title.className="tool-title";title.textContent=exec.title;
+  const badge=document.createElement("span");badge.className="tool-badge";badge.textContent="تم ✓";
+  head.append(title,badge);card.appendChild(head);
+  const steps=document.createElement("p");steps.className="tool-steps";
+  steps.textContent="✓ فهمت الطلب · ✓ نفّذت جوه المحادثة";
+  card.appendChild(steps);
+  if(exec.checklist){
+    const key="astra_checklist_"+(window.AstraTools?window.AstraTools.fingerprint(exec.checklist.join("|")):"x");
+    let done=[];try{done=JSON.parse(localStorage.getItem(key)||"[]")}catch(e){}
+    const progress=document.createElement("p");progress.className="check-progress";
+    const paint=()=>{progress.textContent="خلصت "+done.filter(Boolean).length+" من "+exec.checklist.length;};
+    exec.checklist.forEach((item,idx)=>{
+      const label=document.createElement("label");label.className="check-item"+(done[idx]?" done":"");
+      const box=document.createElement("input");box.type="checkbox";box.checked=!!done[idx];
+      const span=document.createElement("span");span.textContent=item;
+      box.onchange=()=>{done[idx]=box.checked;label.classList.toggle("done",box.checked);
+        localStorage.setItem(key,JSON.stringify(done));paint();};
+      label.append(box,span);card.appendChild(label);
+    });
+    paint();card.appendChild(progress);
+  }else{
+    const body=document.createElement("div");body.className="tool-result";body.textContent=exec.result;
+    card.appendChild(body);
+  }
+  const actions=document.createElement("div");actions.className="tool-actions";
+  if(exec.artifact){
+    const dl=document.createElement("button");dl.type="button";dl.textContent="تنزيل "+exec.artifact.filename;
+    dl.onclick=()=>downloadFile(exec.artifact.filename,exec.artifact.content,exec.artifact.mime);
+    actions.appendChild(dl);
+  }
+  const copyBtn=document.createElement("button");copyBtn.type="button";copyBtn.textContent="نسخ النتيجة";
+  copyBtn.onclick=()=>copyText(exec.copyText||exec.result,copyBtn,"نسخ النتيجة");
+  actions.appendChild(copyBtn);card.appendChild(actions);
+  d.appendChild(card);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
+  if(window.AstraToolEngine)window.AstraToolEngine.logActivity("tool_executed",{toolId:exec.toolId,summary:exec.title+": "+exec.result.split("\n")[0]});
+  return d;
+}
+// بوابة التنفيذ الخارجي: النتيجة جاهزة فوق، والتنفيذ بره لا يتم إلا
+// بموافقة صريحة مسجلة على الطلب بعينه، ولا ادعاء تنفيذ قبل الربط.
+function appendApprovalCard(container,external,prepared){
+  if(!window.AstraToolEngine||!window.AstraTools)return;
+  const tool=window.AstraTools.tool(external.toolId);
+  if(!tool)return;
+  const summary=tool.name+" — "+String(prepared||"").split("\n")[0].slice(0,160);
+  const req=window.AstraToolEngine.requestApproval(external.toolId,summary,prepared);
+  const card=document.createElement("div");card.className="tool-card";
+  const head=document.createElement("div");head.className="tool-card-head";
+  const title=document.createElement("strong");title.className="tool-title";title.textContent=tool.name;
+  const badge=document.createElement("span");badge.className="tool-badge";badge.textContent="بانتظار موافقتك";
+  head.append(title,badge);card.appendChild(head);
+  const note=document.createElement("p");note.className="tool-steps";
+  note.textContent="✓ جهّزت · التنفيذ بره المحادثة محتاج موافقتك الصريحة الأول";
+  card.appendChild(note);
+  const actions=document.createElement("div");actions.className="tool-actions";
+  const yes=document.createElement("button");yes.type="button";yes.textContent="أوافق وأنفّذ";
+  const no=document.createElement("button");no.type="button";no.textContent="أرفض";
+  const decide=approved=>{
+    window.AstraToolEngine.decide(req.id,approved);
+    if(window.AstraAuth)window.AstraAuth.syncToolEvent({action:"decide",toolId:req.toolId,summary:req.summary,fingerprint:req.fingerprint,approved});
+    yes.disabled=true;no.disabled=true;
+    badge.textContent=approved?"وافقت ✓":"اترفض";
+    note.textContent=approved
+      ?"اتسجلت موافقتك ✓ التنفيذ الخارجي بيتم بعد ربط الحساب من القائمة — لسه ما اتنفذش بره."
+      :"تمام، ما اتنفذش حاجة بره المحادثة.";
+    renderApprovals();
+  };
+  yes.onclick=()=>decide(true);no.onclick=()=>decide(false);
+  actions.append(yes,no);card.appendChild(actions);
+  container.appendChild(card);chat.scrollTop=chat.scrollHeight;
+}
+
 function addMsg(role,text,options){
   const d=document.createElement("div");d.className="msg "+role;
   const body=document.createElement("div");body.textContent=text;d.appendChild(body);
@@ -186,6 +280,7 @@ function addMsg(role,text,options){
     const actions=document.createElement("div");actions.className="msg-actions";
     const speakBtn=document.createElement("button");speakBtn.type="button";speakBtn.textContent="🔊 اسمع الرد";speakBtn.onclick=()=>speak(text);actions.appendChild(speakBtn);
     const shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.textContent="مشاركة / نسخ";shareBtn.onclick=()=>shareResult(text,shareBtn);actions.appendChild(shareBtn);
+    const dlBtn=document.createElement("button");dlBtn.type="button";dlBtn.textContent="تنزيل";dlBtn.onclick=()=>downloadFile("astra-reply.txt",text,"text/plain;charset=utf-8");actions.appendChild(dlBtn);
     const label=document.createElement("span");label.className="feedback-label";label.textContent="خلصت؟";actions.appendChild(label);
     const yes=document.createElement("button");yes.type="button";yes.textContent="نعم";yes.dataset.value="true";yes.setAttribute("aria-pressed","false");
     const no=document.createElement("button");no.type="button";no.textContent="لا";no.dataset.value="false";no.setAttribute("aria-pressed","false");
@@ -367,6 +462,22 @@ async function send(text){
   const detected=detectSkill(text);
   if(detected)skill=detected;
   convo.messages.push({role:"user",content:text});save();
+  const external=window.AstraAgent?AstraAgent.detectExternal(text):null;
+  const exec=window.AstraAgent?AstraAgent.tryExecute(text):null;
+  if(exec&&!external){
+    if(exec.fileLast){
+      const last=[...convo.messages].reverse().find(m=>m.role==="assistant");
+      if(last)downloadFile("astra-reply.txt",last.content,"text/plain;charset=utf-8");
+      exec.result=last?"نزّلت آخر رد كملف ✓":"مفيش رد سابق أنزّله لسه.";
+      exec.title="تنزيل ملف";
+    }
+    renderToolResult(exec);
+    if(exec.reminder)scheduleReminder(exec.reminder);
+    convo.messages.push({role:"assistant",content:exec.result});save();
+    glowLogo();
+    if(voiceMode)speak(exec.result,()=>{if(voiceMode)startListening(true);});
+    return;
+  }
   const typing=addMsg("bot",/(?:https?:\/\/|www\.)/i.test(text)?"بفتح الرابط…":"بنفّذ…",{plain:true});typing.classList.add("typing");
   setLogo("thinking");
   $("#sendBtn").disabled=true;
@@ -398,7 +509,8 @@ async function send(text){
     let reply=data.reply;
     const source=data.sources&&data.sources[0];
     if(source&&source.url&&!reply.includes(source.url))reply+="\n\nالمصدر: "+source.url;
-    addMsg("bot",reply);
+    const replyEl=addMsg("bot",reply);
+    if(external)appendApprovalCard(replyEl,external,reply);
     convo.messages.push({role:"assistant",content:reply});save();
     if(voiceMode)speak(data.reply,()=>{if(voiceMode)startListening(true);});
   }catch(e){
