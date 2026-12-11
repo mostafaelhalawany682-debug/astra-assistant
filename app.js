@@ -426,6 +426,7 @@ const SKILL_KEYWORDS={
   "write-code":["اكتب كود","برمج لي","write code","code for"],
   "debug":["خطأ في الكود","ايرور","debug","error in my code","bug"],
   "explain-code":["اشرح الكود","explain this code"],
+  "evaluate-software":["قيم البرنامج","قيّم البرنامج","تقييم البرنامج","قيم التطبيق","قيّم التطبيق","تقييم التطبيق","قيم الموقع","قيّم الموقع","تقييم الموقع","قيم الكود","تقييم الكود","مراجعة كود","راجع الكود","افحص الكود","افحص الموقع","افحص التطبيق","نقاط القوة والضعف","عيوب التطبيق","عيوب الموقع","مشاكل الموقع","تقييم برامج","code review","review my code","evaluate this app","evaluate this website","review this website","review my app","website audit","app audit","software evaluation","rate my app","rate my website"],
   "build-app":["بناء موقع","بناء تطبيق","خطة تطبيق","build a website","build an app"],
   "learn-code":["تعلم برمجة","اتعلم برمجة","learn programming","learn coding"],
   "python":["بايثون","python","pandas"],
