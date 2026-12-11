@@ -31,10 +31,55 @@ async function shareResult(text,button){
   }catch(e){if(e&&e.name!=="AbortError")button.textContent="تعذر النسخ";}
   setTimeout(()=>button.textContent="مشاركة / نسخ",2200);
 }
+function extractPageHtml(text){
+  const m=String(text||"").match(/```(?:html)?\s*\n([\s\S]*?)```/i);
+  if(!m)return null;
+  const code=m[1].trim();
+  return /<!DOCTYPE html|<html[\s>]/i.test(code)?code:null;
+}
+async function copyText(text,button,label){
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(text);
+    else{const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}
+    button.textContent="اتنسخ ✓";
+  }catch(e){button.textContent="تعذر النسخ";}
+  setTimeout(()=>button.textContent=label,2200);
+}
+function addPagePreview(container,code){
+  const box=document.createElement("div");box.className="page-box";
+  const head=document.createElement("div");head.className="page-box-head";
+  const title=document.createElement("strong");title.textContent="🌐 صفحتك جاهزة";
+  const note=document.createElement("span");note.textContent="معاينة داخل التطبيق — لسه مش منشورة";
+  head.append(title,note);box.appendChild(head);
+  const frame=document.createElement("iframe");
+  frame.className="page-preview";frame.title="معاينة الصفحة";
+  frame.setAttribute("sandbox","allow-scripts");
+  frame.srcdoc=code;frame.hidden=true;
+  box.appendChild(frame);
+  const actions=document.createElement("div");actions.className="page-actions";
+  const previewBtn=document.createElement("button");previewBtn.type="button";previewBtn.textContent="معاينة الصفحة";
+  previewBtn.onclick=()=>{frame.hidden=!frame.hidden;previewBtn.textContent=frame.hidden?"معاينة الصفحة":"إخفاء المعاينة";if(!frame.hidden)chat.scrollTop=chat.scrollHeight;};
+  const copyBtn=document.createElement("button");copyBtn.type="button";copyBtn.textContent="نسخ الكود";
+  copyBtn.onclick=()=>copyText(code,copyBtn,"نسخ الكود");
+  const downloadBtn=document.createElement("button");downloadBtn.type="button";downloadBtn.textContent="تنزيل HTML";
+  downloadBtn.onclick=()=>{
+    const url=URL.createObjectURL(new Blob([code],{type:"text/html;charset=utf-8"}));
+    const a=document.createElement("a");a.href=url;a.download="astra-page.html";document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+  };
+  actions.append(previewBtn,copyBtn,downloadBtn);box.appendChild(actions);
+  const details=document.createElement("details");details.className="page-code";
+  const summary=document.createElement("summary");summary.textContent="عرض الكود";
+  const pre=document.createElement("pre");pre.dir="ltr";pre.textContent=code;
+  details.append(summary,pre);box.appendChild(details);
+  container.appendChild(box);
+}
 function addMsg(role,text,options){
   const d=document.createElement("div");d.className="msg "+role;
   const body=document.createElement("div");body.textContent=text;d.appendChild(body);
   if(role==="bot"&&!(options&&options.plain)){
+    const pageCode=extractPageHtml(text);
+    if(pageCode)addPagePreview(d,pageCode);
     const actions=document.createElement("div");actions.className="msg-actions";
     const speakBtn=document.createElement("button");speakBtn.type="button";speakBtn.textContent="🔊 اسمع الرد";speakBtn.onclick=()=>speak(text);actions.appendChild(speakBtn);
     const shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.textContent="مشاركة / نسخ";shareBtn.onclick=()=>shareResult(text,shareBtn);actions.appendChild(shareBtn);
@@ -158,7 +203,7 @@ const SKILL_KEYWORDS={
   "hard-calc":["قسط","ميراث","ميزانية","حساب معقد","installment","inheritance","budget"],
   "formal-writing":["شكوى رسمية","طلب رسمي","خطاب رسمي","formal complaint","formal letter"],
   "big-decisions":["محتار بين","قرار كبير","قارن عروض","which should i choose","compare offers"],
-  "build-by-talk":["ابني لي موقع","اعمل لي تطبيق","ابني تطبيق","build me a website","build me an app"],
+  "build-by-talk":["ابني لي موقع","اعمل لي تطبيق","ابني تطبيق","اعمل لي صفحة","اعمل صفحة","صفحة هبوط","صفحة تعريفية","landing page","make me a page","create a page","build me a website","build me an app"],
   "write-code":["اكتب كود","برمج لي","write code","code for"],
   "debug":["خطأ في الكود","ايرور","debug","error in my code","bug"],
   "explain-code":["اشرح الكود","explain this code"],
@@ -180,6 +225,13 @@ function detectSkill(text){
 function openDrawer(){drawer.classList.add("open");scrim.classList.add("show");drawer.setAttribute("aria-hidden","false");}
 function closeDrawer(){drawer.classList.remove("open");scrim.classList.remove("show");drawer.setAttribute("aria-hidden","true");}
 $("#menuBtn").onclick=openDrawer;$("#closeDrawer").onclick=closeDrawer;scrim.onclick=closeDrawer;
+const connectPageBtn=$("#connectPageBtn");
+if(connectPageBtn)connectPageBtn.onclick=()=>{
+  closeDrawer();
+  input.value="اعمل لي صفحة ";
+  input.dispatchEvent(new Event("input"));
+  input.focus();
+};
 $("#newBtn").onclick=()=>{skill=null;convo={id:Date.now(),title:"محادثة جديدة",messages:[]};hero();};
 
 async function send(text){
