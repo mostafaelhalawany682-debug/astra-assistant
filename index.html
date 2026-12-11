@@ -7,13 +7,16 @@
 <meta name="description" content="Astra (أسترا): مساعد ذكي يرد بلغتك ولهجتك ويساعدك في مهام البيت وصناعة المحتوى والبرمجة وغيرها.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23a31621'/%3E%3Cstop offset='30%25' stop-color='%23c1272d'/%3E%3Cstop offset='43%25' stop-color='%23f7efe0'/%3E%3Cstop offset='64%25' stop-color='%23fffaf0'/%3E%3Cstop offset='79%25' stop-color='%232b2b2e'/%3E%3Cstop offset='100%25' stop-color='%23111114'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z'/%3E%3Cpath fill='%23c9a227' d='M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z'/%3E%3Ccircle cx='40' cy='56' r='3.5' fill='%23171717'/%3E%3Ccircle cx='60' cy='56' r='3.5' fill='%23171717'/%3E%3Cpath d='M43 66 Q50 71.5 57 66' fill='none' stroke='%23171717' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17181a">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="astraGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a31621"/><stop offset="30%" stop-color="#c1272d"/><stop offset="43%" stop-color="#f7efe0"/><stop offset="64%" stop-color="#fffaf0"/><stop offset="79%" stop-color="#2b2b2e"/><stop offset="100%" stop-color="#111114"/></linearGradient></defs></svg>
 <header>
   <button id="menuBtn" aria-label="الذاكرة والمحادثات">☰</button>
-  <div class="brand"><span class="logo" aria-hidden="true"><svg class="astra-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle class="logo-ring" cx="50" cy="50" r="46"/><g class="logo-body"><path class="logo-blob" fill="url(#astraGrad)" d="M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z"/><ellipse class="logo-shine" cx="33" cy="31" rx="10" ry="5.5" transform="rotate(-28 34 33)"/><path class="logo-spark" d="M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z"/><circle class="logo-cheek" cx="30" cy="65" r="4.6"/><circle class="logo-cheek" cx="70" cy="65" r="4.6"/><g class="logo-face"><circle class="logo-eye" cx="40" cy="56" r="3.5"/><circle class="logo-eye" cx="60" cy="56" r="3.5"/><path class="logo-mouth" d="M43 66 Q50 71.5 57 66"/></g></g></svg></span><div><strong>Astra</strong><small>قولها… وأنا أنفّذ</small></div></div>
-  <button id="newBtn" aria-label="محادثة جديدة">＋ جديد</button>
+  <div class="brand"><span class="logo" aria-hidden="true"><svg class="astra-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle class="logo-ring" cx="50" cy="50" r="46"/><g class="logo-body"><path class="logo-blob" fill="url(#astraGrad)" d="M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z"/><ellipse class="logo-shine" cx="33" cy="31" rx="10" ry="5.5" transform="rotate(-28 34 33)"/><path class="logo-spark" d="M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z"/><circle class="logo-cheek" cx="30" cy="65" r="4.6"/><circle class="logo-cheek" cx="70" cy="65" r="4.6"/><g class="logo-face"><circle class="logo-eye" cx="40" cy="56" r="3.5"/><circle class="logo-eye" cx="60" cy="56" r="3.5"/><path class="logo-mouth" d="M43 66 Q50 71.5 57 66"/></g></g></svg></span><div><strong>Astra</strong></div></div>
+  <button id="newBtn" aria-label="محادثة جديدة" title="محادثة جديدة">＋</button>
 </header>
 
 <aside id="drawer" aria-hidden="true">
@@ -97,6 +100,14 @@
   </details>
 
   <details class="drawer-section">
+    <summary>مهامي المجدولة</summary>
+    <div class="connect-box">
+      <div id="scheduleList"></div>
+      <p class="memory-note">قول «فكرني بكرة الساعة 9 بـ…» أو «كل يوم الساعة 8…». التذكير يوصل وAstra مفتوح، ولو فات وقته يظهر أول ما تفتح.</p>
+    </div>
+  </details>
+
+  <details class="drawer-section">
     <summary>الموافقات والنشاط</summary>
     <div class="connect-box">
       <div id="approvalsList"></div>
@@ -116,6 +127,8 @@
         <button type="button" id="memorySave">حفظ الذاكرة</button>
         <button type="button" id="memoryClear">مسح الذاكرة</button>
       </div>
+      <div id="memoryFacts"></div>
+      <p class="memory-note">قول «افتكر إن…» في المحادثة وأحفظها هنا.</p>
       <p class="memory-status" id="memoryStatus" aria-live="polite"></p>
     </div>
   </details>
@@ -127,9 +140,16 @@
 <main id="chat" aria-live="polite"></main>
 
 <footer>
+  <div id="voiceBar" hidden>
+    <span id="voiceDot" aria-hidden="true"></span>
+    <span id="voiceStatus" aria-live="polite">بسمعك… اتكلم</span>
+    <button type="button" id="voiceStop">وقف</button>
+  </div>
+  <div id="attachTray" hidden></div>
   <form id="composer">
-    <button type="button" id="voiceModeBtn" aria-label="وضع الصوت الكامل" aria-pressed="false" title="وضع الصوت الكامل: اتكلم واسمع الرد">◉</button>
-    <button type="button" id="micBtn" aria-label="اتكلم بصوتك">🎤</button>
+    <button type="button" id="voiceModeBtn" aria-label="اتكلم مع Astra بصوتك" aria-pressed="false" title="اتكلم واسمع الرد بصوت">🎤</button>
+    <button type="button" id="attachBtn" aria-label="ارفع صورة أو ملف" title="صورة أو PDF أو ملف نصي">📎</button>
+    <input type="file" id="fileInput" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv,.json,.js,.py,.html,.css,.xml,text/plain">
     <textarea id="input" rows="1" placeholder="عاوز إيه؟"></textarea>
     <button type="submit" id="sendBtn" aria-label="إرسال">➤</button>
   </form>

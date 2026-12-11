@@ -44,7 +44,21 @@
     { id: "file.create", name: "إنشاء ملف للتنزيل", access: "read", requiresApproval: false,
       description: "ملف نصي أو CSV أو JSON جاهز للتنزيل من المحادثة." },
     { id: "memory.save", name: "حفظ ذاكرة المستخدم", access: "write", requiresApproval: true,
-      description: "حفظ الاسم/الشغل/التفضيلات بإذن المستخدم، محلياً وخادمياً عند تسجيل الدخول." }
+      description: "حفظ الاسم/الشغل/التفضيلات بإذن المستخدم، محلياً وخادمياً عند تسجيل الدخول." },
+    { id: "web.search", name: "بحث ويب", access: "read", requiresApproval: false,
+      description: "بحث مجاني وفتح أفضل النتائج ومصادر في آخر الرد." },
+    { id: "web.browse", name: "تصفح رابط", access: "read", requiresApproval: false,
+      description: "فتح رابط عام آمن ومعاينته وقراءة محتواه." },
+    { id: "media.analyze", name: "فهم صورة أو ملف", access: "read", requiresApproval: false,
+      description: "تحليل صورة أو PDF أو ملف نصي يرفعه المستخدم بنفسه." },
+    { id: "memory.add", name: "حفظ حقيقة في الذاكرة", access: "read", requiresApproval: false,
+      description: "حفظ ما يقوله المستخدم صراحة «افتكر إن…» على جهازه، ويقدر يمسحه." },
+    { id: "schedule", name: "مهمة مجدولة", access: "read", requiresApproval: false,
+      description: "تذكير في وقت معين أو كل يوم/أسبوع، محفوظ على الجهاز." },
+    { id: "notes.add", name: "ملاحظات", access: "read", requiresApproval: false,
+      description: "حفظ وبحث ملاحظات المستخدم على جهازه." },
+    { id: "tasks.add", name: "مهام محفوظة", access: "read", requiresApproval: false,
+      description: "قائمة مهام دائمة على الجهاز: إضافة وإنجاز وحذف." }
   ];
   var TOOL_BY_ID = {};
   TOOLS.forEach(function (t) { TOOL_BY_ID[t.id] = t; });

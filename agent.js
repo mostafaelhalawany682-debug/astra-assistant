@@ -14,7 +14,7 @@
       .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
       .replace(/٫/g, ".").replace(/٪/g, "%").replace(/٬/g, "")
       .replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
-      .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+      .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ـ/g, "")
       .toLowerCase().trim();
   }
   function num(s) {
@@ -221,7 +221,8 @@
     const label = ((origLabel && origLabel[1]) || m[3] || "").replace(/^(?:ب|ان|اني)\s+/, "").trim() || "التذكير اللي طلبته";
     return result("reminder", "تذكير",
       "تمام ✓ هفكرك بعد " + fmt(n) + " " + m[2] + ": " + label,
-      { reminder: { delayMs, label } });
+      { reminder: { delayMs, label },
+        schedule: { label, repeat: null, delayMs } });
   }
 
   // ---------- كلمة سر قوية مولّدة محلياً ----------
@@ -287,6 +288,261 @@
       { artifact: { filename: name, content, mime: ext === "json" ? "application/json" : "text/plain;charset=utf-8" } });
   }
 
+
+  // ---------- مهام مجدولة: بكرة/يوم معين/كل يوم/كل أسبوع ----------
+  const WEEKDAYS = { "الاحد": 0, "الاثنين": 1, "الثلاثاء": 2, "الاربعاء": 3,
+    "الخميس": 4, "الجمعه": 5, "السبت": 6 };
+  function parseClock(t) {
+    const m = t.match(/(?:الساعه|ساعه)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(صباحا|صباحاً|مساء|مساءً|ظهرا|عصرا|ليلا|بالليل|am|pm)?/);
+    if (!m) return null;
+    let hour = num(m[1]); const minute = m[2] ? num(m[2]) : 0;
+    const period = m[3] || "";
+    if (hour == null || hour > 23 || minute > 59) return null;
+    if (/(مساء|عصرا|ليلا|بالليل|pm)/.test(period) && hour < 12) hour += 12;
+    if (/(صباحا|am)/.test(period) && hour === 12) hour = 0;
+    if (/ظهرا/.test(period) && hour < 12) hour += 12;
+    return { hour, minute };
+  }
+  function scheduleLabel(original) {
+    return String(original || "")
+      .replace(/(?:فكرني|ذكرني|نبهني|تذكير|منبه)/g, " ")
+      .replace(/(?:كل\s+يوم|يومياً|يوميا|كل\s+أسبوع|كل\s+اسبوع|أسبوعياً|اسبوعيا)/g, " ")
+      .replace(/(?:بكرة|بكره|غداً|غدا|النهارده|النهاردة|اليوم)/g, " ")
+      .replace(/(?:يوم\s+)?(?:الأحد|الاحد|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|الجمعه|السبت)/g, " ")
+      .replace(/(?:الساعة|الساعه|ساعة|ساعه)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:صباحاً|صباحا|مساءً|مساء|ظهراً|ظهرا|عصراً|عصرا|ليلاً|ليلا|بالليل|am|pm)?/gi, " ")
+      .replace(/^\s*(?:ب(?=ال)|ب|إن|ان|إني|اني|على|علي)\s*/, " ")
+      .replace(/\s+/g, " ").trim();
+  }
+  function trySchedule(t, original, now) {
+    if (!/(فكرني|ذكرني|نبهني|تذكير|منبه)/.test(t)) return null;
+    const clock = parseClock(t);
+    if (!clock) return null;
+    const label = scheduleLabel(original) || "التذكير اللي طلبته";
+    const at = new Date(now);
+    at.setHours(clock.hour, clock.minute, 0, 0);
+    let repeat = null, when = "";
+    if (/(كل يوم|يوميا)/.test(t)) {
+      repeat = "daily";
+      if (at <= now) at.setDate(at.getDate() + 1);
+      when = "كل يوم الساعة " + fmt(clock.hour) + ":" + String(clock.minute).padStart(2, "0");
+    } else if (/(كل اسبوع|اسبوعيا)/.test(t)) {
+      repeat = "weekly";
+      const dayName = Object.keys(WEEKDAYS).find(d => t.includes(d));
+      if (dayName) {
+        let add = (WEEKDAYS[dayName] - now.getDay() + 7) % 7;
+        at.setDate(at.getDate() + add);
+        if (at <= now) at.setDate(at.getDate() + 7);
+      } else if (at <= now) at.setDate(at.getDate() + 7);
+      when = "كل أسبوع " + fmtDate(at) + " الساعة " + fmt(clock.hour) + ":" + String(clock.minute).padStart(2, "0");
+    } else if (/(بكره|غدا)/.test(t)) {
+      at.setDate(at.getDate() + 1);
+      when = "بكرة الساعة " + fmt(clock.hour) + ":" + String(clock.minute).padStart(2, "0");
+    } else {
+      const dayName = Object.keys(WEEKDAYS).find(d => t.includes(d));
+      if (dayName && !/(النهارده|اليوم)/.test(t)) {
+        let add = (WEEKDAYS[dayName] - now.getDay() + 7) % 7;
+        at.setDate(at.getDate() + add);
+        if (at <= now) at.setDate(at.getDate() + 7);
+      } else if (at <= now) at.setDate(at.getDate() + 1);
+      when = fmtDate(at) + " الساعة " + fmt(clock.hour) + ":" + String(clock.minute).padStart(2, "0");
+    }
+    return result("schedule", "مهمة مجدولة",
+      "تمام ✓ هفكرك " + when + ": " + label,
+      { schedule: { label, repeat, at: at.toISOString() } });
+  }
+
+  // ---------- ذاكرة وملاحظات ومهام وبحث محادثات (تنفيذها في الواجهة) ----------
+  function tryMemory(t, original) {
+    let m = String(original).match(/(?:افتكر|احفظ|خليك فاكر|remember)\s*(?:ان|إن|that)?\s*[:：]?\s*([\s\S]+)/i);
+    if (m && /(افتكر|احفظ|خليك فاكر|remember)/.test(t) && !/(ملاحظه|ملاحظة)/.test(t)) {
+      const fact = m[1].trim().replace(/[.。]+$/, "").slice(0, 200);
+      if (fact.length >= 2)
+        return result("memory.add", "ذاكرة", "حفظتها ✓", { localAction: { type: "memory.add", fact } });
+    }
+    m = String(original).match(/(?:انسى|انس|امسح من ذاكرتك|forget)\s*(?:ان|إن|that)?\s*[:：]?\s*([\s\S]+)/i);
+    if (m && /(انسى|انس|امسح من ذاكرتك|forget)/.test(t)) {
+      const fact = m[1].trim().slice(0, 200);
+      if (fact.length >= 2)
+        return result("memory.remove", "ذاكرة", "بنمسحها من ذاكرتي…", { localAction: { type: "memory.remove", fact } });
+    }
+    if (/(ايه اللي فاكره عني|فاكر ايه عني|ايه ذاكرتك|ذاكرتك عني|what do you remember)/.test(t))
+      return result("memory.list", "ذاكرتي عنك", "…", { localAction: { type: "memory.list" } });
+    return null;
+  }
+  function tryNotes(t, original) {
+    let m = String(original).match(/(?:احفظ|اكتب|سجل)\s*(?:لي)?\s*ملاحظة\s*[:：]?\s*([\s\S]+)/);
+    if (m && m[1].trim().length >= 2)
+      return result("notes.add", "ملاحظة", "اتحفظت ✓", { localAction: { type: "notes.add", text: m[1].trim().slice(0, 1000) } });
+    m = String(original).match(/(?:دور|ابحث)\s*(?:لي)?\s*في\s*ملاحظاتي\s*(?:عن|علي|على)?\s*([\s\S]+)/);
+    if (m && m[1].trim())
+      return result("notes.search", "ملاحظاتك", "…", { localAction: { type: "notes.search", query: m[1].trim() } });
+    if (/^(ملاحظاتي|اعرض ملاحظاتي|وريني ملاحظاتي)$/.test(t))
+      return result("notes.list", "ملاحظاتك", "…", { localAction: { type: "notes.list" } });
+    return null;
+  }
+  function tryTasks(t, original) {
+    let m = String(original).match(/(?:ضيف|أضف|اضف)\s*(?:لي)?\s*(?:مهمة|مهمه|تاسك)\s*[:：]?\s*([\s\S]+)/);
+    if (m && m[1].trim().length >= 2)
+      return result("tasks.add", "مهامك", "اتضافت ✓", { localAction: { type: "tasks.add", text: m[1].trim().slice(0, 300) } });
+    m = String(original).match(/(?:خلصت|أنجزت|انجزت|تم)\s*(?:مهمة|مهمه)\s*[:：]?\s*([\s\S]+)/);
+    if (m && m[1].trim())
+      return result("tasks.done", "مهامك", "…", { localAction: { type: "tasks.done", query: m[1].trim() } });
+    m = String(original).match(/(?:امسح|احذف|شيل)\s*(?:مهمة|مهمه)\s*[:：]?\s*([\s\S]+)/);
+    if (m && m[1].trim())
+      return result("tasks.remove", "مهامك", "…", { localAction: { type: "tasks.remove", query: m[1].trim() } });
+    if (/^(مهامي|اعرض مهامي|وريني مهامي|قائمة مهامي|قائمه مهامي)$/.test(t))
+      return result("tasks.list", "مهامك", "…", { localAction: { type: "tasks.list" } });
+    return null;
+  }
+  function tryHistorySearch(t, original) {
+    const m = String(original).match(/(?:دور|ابحث)\s*(?:لي)?\s*في\s*محادثاتي\s*(?:عن|علي|على)?\s*([\s\S]+)/);
+    if (m && m[1].trim().length >= 2)
+      return result("history.search", "محادثاتك", "…", { localAction: { type: "history.search", query: m[1].trim() } });
+    return null;
+  }
+
+  // ---------- أدوات حسابية ونصية إضافية ----------
+  function tryMoreTools(t, original, now, rand) {
+    let m;
+    // تقسيم فاتورة
+    m = t.match(/(?:اقسم|قسم|فاتوره|حساب)\s*(\d[\d,]*(?:\.\d+)?)\s*(?:جنيه|ريال|دولار)?\s*(?:علي|على|بين)\s*(\d+)\s*(?:شخص|اشخاص|أشخاص|افراد|أفراد|واحد)?/);
+    if (m) {
+      const total = num(m[1]), people = num(m[2]);
+      const tipM = t.match(/(?:بقشيش|تيبس|خدمه|خدمة)\s*(\d+(?:\.\d+)?)\s*%/);
+      const tip = tipM ? num(tipM[1]) : 0;
+      if (total != null && people > 0) {
+        const grand = total * (1 + tip / 100);
+        return result("calc.split", "تقسيم فاتورة",
+          "كل واحد يدفع: " + fmt(grand / people) + " (" + fmt(people) + " أشخاص)" +
+          (tip ? "\nالإجمالي ببقشيش " + fmt(tip) + "%: " + fmt(grand) : ""));
+      }
+    }
+    // ضريبة قيمة مضافة
+    m = t.match(/(?:ضيف|اضف|أضف)\s*ضريبه\s*(\d+(?:\.\d+)?)\s*%\s*(?:علي|على|ل)?\s*(\d[\d,]*(?:\.\d+)?)/);
+    if (m) {
+      const rate = num(m[1]), base = num(m[2]);
+      return result("calc.vat", "ضريبة", "الإجمالي بضريبة " + fmt(rate) + "%: " + fmt(base * (1 + rate / 100)) +
+        "\nالضريبة نفسها: " + fmt(base * rate / 100));
+    }
+    m = t.match(/(?:شيل|اخصم|احسب)\s*الضريبه\s*(?:من)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:بنسبه|بنسبة)?\s*(\d+(?:\.\d+)?)\s*%/);
+    if (m) {
+      const gross = num(m[1]), rate = num(m[2]);
+      const net = gross / (1 + rate / 100);
+      return result("calc.vat", "ضريبة", "قبل الضريبة: " + fmt(net) + "\nالضريبة (" + fmt(rate) + "%): " + fmt(gross - net));
+    }
+    // نسبة تغير
+    m = t.match(/(?:زاد|نقص|تغير|اتغير)\s*(?:من)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:ل|الي|إلي|لـ)\s*(\d[\d,]*(?:\.\d+)?)/);
+    if (m) {
+      const from = num(m[1]), to = num(m[2]);
+      if (from) {
+        const pct = (to - from) / from * 100;
+        return result("calc.change", "نسبة تغير",
+          (pct >= 0 ? "زيادة " : "نقص ") + fmt(Math.abs(pct)) + "% (من " + fmt(from) + " لـ" + fmt(to) + ")");
+      }
+    }
+    // مؤشر كتلة الجسم
+    if (/(موشر كتله|bmi)/.test(t)) {
+      const w = t.match(/(?:وزني|الوزن)\s*(\d+(?:\.\d+)?)/);
+      const h = t.match(/(?:طولي|الطول)\s*(\d+(?:\.\d+)?)/);
+      if (w && h) {
+        const weight = num(w[1]);
+        let height = num(h[1]); if (height > 3) height = height / 100;
+        const bmi = weight / (height * height);
+        const label = bmi < 18.5 ? "أقل من الطبيعي" : bmi < 25 ? "طبيعي" : bmi < 30 ? "وزن زايد" : "سمنة";
+        return result("calc.bmi", "مؤشر كتلة الجسم", fmt(Math.round(bmi*10)/10) + " — " + label +
+          "\nده مؤشر عام مش تشخيص طبي.");
+      }
+    }
+    // العمر
+    m = t.match(/(?:عمري|احسب عمري|عمر)\s*(?:لو اتولدت|اتولدت|ميلادي|مولود)?\s*(?:في)?\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})/) ||
+        t.match(/(?:عمري|احسب عمري)\s*(?:لو اتولدت|اتولدت|ميلادي)?\s*(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (m) {
+      const ymd = m[1].length === 4 ? [m[1], m[2], m[3]] : [m[3], m[2], m[1]];
+      const birth = new Date(+ymd[0], +ymd[1] - 1, +ymd[2]);
+      if (!isNaN(birth) && birth <= now) {
+        let years = now.getFullYear() - birth.getFullYear();
+        const hadBirthday = now.getMonth() > birth.getMonth() ||
+          (now.getMonth() === birth.getMonth() && now.getDate() >= birth.getDate());
+        if (!hadBirthday) years--;
+        const days = Math.floor((now - birth) / DAY);
+        return result("date.age", "عمرك", fmt(years) + " سنة (" + fmt(days) + " يوم)");
+      }
+    }
+    // اختيار عشوائي / عملة / نرد
+    if (/(ارمي عمله|ارمي عملة|وش ولا كتابه|coin flip)/.test(t))
+      return result("random", "عملة", rand() < 0.5 ? "وش 🪙" : "كتابة 🪙");
+    if (/(ارمي نرد|ارمي زهر|dice)/.test(t))
+      return result("random", "نرد", "🎲 " + (1 + Math.floor(rand() * 6)));
+    m = String(original).match(/(?:اختار|اختر)\s*(?:لي)?\s*(?:بين|من)?\s*[:：]?\s*([\s\S]+)/);
+    if (m && /(اختار|اختر)/.test(t)) {
+      const options = m[1].split(/\s+ولا\s+|\s+أو\s+|\s+او\s+|،|,|\s+و\s+/).map(s => s.trim()).filter(Boolean);
+      if (options.length >= 2) {
+        const pick = options[Math.floor(rand() * options.length)];
+        return result("random", "اختيار", "اخترت لك: " + pick);
+      }
+    }
+    // UUID
+    if (/(?:اعمل|ولد|انشئ)\s*(?:لي)?\s*uuid/i.test(t)) {
+      const hex = n => Math.floor(rand() * 16).toString(16);
+      const uuid = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c =>
+        c === "x" ? hex() : (8 + Math.floor(rand() * 4)).toString(16));
+      return result("uuid", "UUID", uuid, { copyText: uuid });
+    }
+    // تنسيق JSON
+    if (/(نسق|نظّف|نظف|اتاكد من|تحقق من)\s*json/i.test(t) || /json\s*[:：]/i.test(t)) {
+      const body = afterColon(original);
+      if (body) {
+        try {
+          const pretty = JSON.stringify(JSON.parse(body), null, 2);
+          return result("text.json", "JSON سليم ✓", pretty, { copyText: pretty });
+        } catch (e) {
+          return result("text.json", "JSON فيه خطأ", "مش JSON سليم: " + e.message);
+        }
+      }
+    }
+    // Base64
+    m = String(original).match(/(?:حول|حوّل|شفر)\s*(?:لـ?|الي|إلي)?\s*base64\s*[:：]?\s*([\s\S]+)/i);
+    if (m && m[1].trim()) {
+      const text = m[1].trim();
+      const encoded = typeof Buffer !== "undefined"
+        ? Buffer.from(text, "utf8").toString("base64")
+        : btoa(unescape(encodeURIComponent(text)));
+      return result("text.base64", "Base64", encoded, { copyText: encoded });
+    }
+    m = String(original).match(/(?:فك|فك تشفير)\s*base64\s*[:：]?\s*([A-Za-z0-9+/=]+)/i);
+    if (m) {
+      try {
+        const decoded = typeof Buffer !== "undefined"
+          ? Buffer.from(m[1], "base64").toString("utf8")
+          : decodeURIComponent(escape(atob(m[1])));
+        return result("text.base64", "فك Base64", decoded, { copyText: decoded });
+      } catch (e) { return result("text.base64", "Base64", "النص ده مش Base64 سليم."); }
+    }
+    // ألوان
+    m = t.match(/#([0-9a-f]{6})\b/);
+    if (m && /(لون|rgb|حول)/.test(t)) {
+      const n = parseInt(m[1], 16);
+      return result("color", "لون", "#" + m[1] + " = rgb(" + (n >> 16 & 255) + ", " + (n >> 8 & 255) + ", " + (n & 255) + ")");
+    }
+    m = t.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/);
+    if (m && /(لون|hex|حول)/.test(t)) {
+      const hex = "#" + [m[1], m[2], m[3]].map(v => Math.min(255, +v).toString(16).padStart(2, "0")).join("");
+      return result("color", "لون", m[0] + " = " + hex, { copyText: hex });
+    }
+    // CSV لجدول
+    if (/(حول|حوّل)\s*(?:لي)?\s*(?:ل)?جدول/.test(t)) {
+      const body = afterColon(original);
+      const rows = body.split(/\n/).map(r => r.split(/[,،;\t]/).map(c => c.trim())).filter(r => r.length > 1);
+      if (rows.length >= 2) {
+        const head = "| " + rows[0].join(" | ") + " |";
+        const sep = "| " + rows[0].map(() => "---").join(" | ") + " |";
+        const table = [head, sep, ...rows.slice(1).map(r => "| " + r.join(" | ") + " |")].join("\n");
+        return result("text.table", "جدول", table, { copyText: table });
+      }
+    }
+    return null;
+  }
+
   // ---------- كشف تنفيذ خارجي: تجهيز + موافقة، لا تنفيذ صامت ----------
   const EXTERNAL = [
     { toolId: "social.publish", re: /(?:^|\s)و?(انشر|انشره|انشرها|نزله|نزلها)\s+(?:علي|في|البوست|المنشور|ده|دي|فيسبوك|انستجرام|تيك|يوتيوب|تويتر|اكس)/ },
@@ -311,12 +567,15 @@
     if (!t) return null;
     // رابط في الطلب؟ التصفح والمعاينة شغل الخادم/الواجهة، لا أداة محلية.
     if (/(?:https?:\/\/|www\.)/.test(t)) return null;
-    return tryFile(t, text) || tryChecklist(t, text) || tryReminder(t, text) ||
-      tryPassword(t, rand) || tryConvert(t) || tryCalc(t) ||
+    return tryMemory(t, text) || tryNotes(t, text) || tryTasks(t, text) ||
+      tryHistorySearch(t, text) || trySchedule(t, text, now) ||
+      tryFile(t, text) || tryChecklist(t, text) || tryReminder(t, text) ||
+      tryPassword(t, rand) || tryMoreTools(t, text, now, rand) ||
+      tryConvert(t) || tryCalc(t) ||
       tryDate(t, now) || tryText(t, text) || null;
   }
 
-  const api = { tryExecute, detectExternal, calcExpr, normalize, fmt };
+  const api = { tryExecute, detectExternal, calcExpr, normalize, fmt, parseClock, scheduleLabel };
   global.AstraAgent = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
