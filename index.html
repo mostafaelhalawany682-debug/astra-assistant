@@ -16,7 +16,10 @@
 <header>
   <button id="menuBtn" aria-label="الذاكرة والمحادثات">☰</button>
   <div class="brand"><span class="logo" aria-hidden="true"><svg class="astra-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle class="logo-ring" cx="50" cy="50" r="46"/><g class="logo-body"><path class="logo-blob" fill="url(#astraGrad)" d="M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z"/><ellipse class="logo-shine" cx="33" cy="31" rx="10" ry="5.5" transform="rotate(-28 34 33)"/><path class="logo-spark" d="M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z"/><circle class="logo-cheek" cx="30" cy="65" r="4.6"/><circle class="logo-cheek" cx="70" cy="65" r="4.6"/><g class="logo-face"><circle class="logo-eye" cx="40" cy="56" r="3.5"/><circle class="logo-eye" cx="60" cy="56" r="3.5"/><path class="logo-mouth" d="M43 66 Q50 71.5 57 66"/></g></g></svg></span></div>
-  <button id="newBtn" aria-label="محادثة جديدة" title="محادثة جديدة">＋</button>
+  <div class="header-actions">
+    <button id="connectorsBtn" class="connectors-open" type="button" aria-label="افتح الموصلات" title="الموصلات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7Z"/><path d="M12 16v5"/></svg><span>الموصلات</span></button>
+    <button id="newBtn" aria-label="محادثة جديدة" title="محادثة جديدة">＋</button>
+  </div>
 </header>
 
 <aside id="drawer" aria-hidden="true">
@@ -62,11 +65,14 @@
     </div>
   </details>
 
-  <details class="drawer-section">
+  <details class="drawer-section" id="connectorsSection">
     <summary>الموصلات <span class="connect-summary" id="connectorsSummary"></span></summary>
-    <div class="connect-box">
-    <div class="connect-card" id="gmailCard">
-      <div class="connect-card-head"><span>الإيميل (Gmail)</span><span class="connect-status" id="gmailConnStatus">غير مربوط</span></div>
+    <div class="connect-box" id="connectorsBox">
+    <label class="connector-search">ابحث عن برنامج<input id="connectorSearch" type="search" autocomplete="off" spellcheck="false"></label>
+    <p class="connector-empty" id="connectorEmpty" hidden>مفيش برنامج بالاسم ده.</p>
+    <div class="connect-card" id="gmailCard" data-connector-card="gmail" data-search="gmail email إيميل بريد جوجل google">
+      <button class="connect-row" type="button" data-connector-open="gmail" aria-expanded="false" aria-controls="gmailPanel"><span class="connect-icon" aria-hidden="true">G</span><span class="connect-main"><strong>الإيميل (Gmail)</strong><small class="connect-status" id="gmailConnStatus">غير مربوط</small></span><span class="connect-action" data-connect-action>ربط</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="gmailPanel" hidden>
       <p id="gmailStatus"></p>
       <div id="gmailSetup" hidden>
         <input id="gmailClientIdInput" type="text" dir="ltr" aria-label="Google Client ID">
@@ -94,12 +100,15 @@
           <button type="button" id="gmailCancelReviewBtn">إلغاء</button>
         </div>
       </div>
+      </div>
     </div>
 
-    <div class="connect-card" id="githubCard">
-      <div class="connect-card-head"><span>GitHub</span><span class="connect-status" id="githubConnStatus">غير مربوط</span></div>
+    <div class="connect-card" id="githubCard" data-connector-card="github" data-search="github جيتهاب كود مستودع">
+      <button class="connect-row" type="button" data-connector-open="github" aria-expanded="false" aria-controls="githubPanel"><span class="connect-icon" aria-hidden="true">GH</span><span class="connect-main"><strong>GitHub</strong><small class="connect-status" id="githubConnStatus">غير مربوط</small></span><span class="connect-action" data-connect-action>ربط</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="githubPanel" hidden>
       <div id="githubConnectBox">
         <label>توكن GitHub<input id="githubToken" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+        <a class="connect-official" href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">إنشاء توكن GitHub ↗</a>
         <button type="button" id="githubConnectBtn">اربط GitHub</button>
       </div>
       <div id="githubPushBox" hidden>
@@ -116,10 +125,12 @@
       </div>
       <button type="button" id="githubDisconnectBtn" hidden>افصل GitHub</button>
       <p class="memory-note" id="githubNote" aria-live="polite"></p>
+      </div>
     </div>
 
-    <div class="connect-card" id="calendarCard">
-      <div class="connect-card-head"><span>تقويم جوجل</span><span class="connect-status" id="calendarConnStatus">غير مربوط</span></div>
+    <div class="connect-card" id="calendarCard" data-connector-card="calendar" data-search="calendar تقويم مواعيد جوجل google">
+      <button class="connect-row" type="button" data-connector-open="calendar" aria-expanded="false" aria-controls="calendarPanel"><span class="connect-icon" aria-hidden="true">31</span><span class="connect-main"><strong>تقويم جوجل</strong><small class="connect-status" id="calendarConnStatus">غير مربوط</small></span><span class="connect-action" data-connect-action>ربط</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="calendarPanel" hidden>
       <button type="button" id="calendarConnectBtn">اربط التقويم بجوجل</button>
       <div id="calendarBox" hidden>
         <button type="button" id="calendarListBtn">أحداثي الجاية</button>
@@ -136,10 +147,12 @@
       </div>
       <button type="button" id="calendarDisconnectBtn" hidden>افصل التقويم</button>
       <p class="memory-note" id="calendarNote" aria-live="polite"></p>
+      </div>
     </div>
 
-    <div class="connect-card" id="driveCard">
-      <div class="connect-card-head"><span>Google Drive</span><span class="connect-status" id="driveConnStatus">غير مربوط</span></div>
+    <div class="connect-card" id="driveCard" data-connector-card="drive" data-search="drive درايف ملفات جوجل google">
+      <button class="connect-row" type="button" data-connector-open="drive" aria-expanded="false" aria-controls="drivePanel"><span class="connect-icon" aria-hidden="true">D</span><span class="connect-main"><strong>Google Drive</strong><small class="connect-status" id="driveConnStatus">غير مربوط</small></span><span class="connect-action" data-connect-action>ربط</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="drivePanel" hidden>
       <button type="button" id="driveConnectBtn">اربط Drive بجوجل</button>
       <div id="driveBox" hidden>
         <button type="button" id="driveListBtn">ملفات Astra في Drive</button>
@@ -155,12 +168,15 @@
       </div>
       <button type="button" id="driveDisconnectBtn" hidden>افصل Drive</button>
       <p class="memory-note" id="driveNote" aria-live="polite"></p>
+      </div>
     </div>
 
-    <div class="connect-card" id="telegramCard">
-      <div class="connect-card-head"><span>تيليجرام (بوتك)</span><span class="connect-status" id="telegramConnStatus">غير مربوط</span></div>
+    <div class="connect-card" id="telegramCard" data-connector-card="telegram" data-search="telegram تيليجرام بوت قناة">
+      <button class="connect-row" type="button" data-connector-open="telegram" aria-expanded="false" aria-controls="telegramPanel"><span class="connect-icon" aria-hidden="true">T</span><span class="connect-main"><strong>تيليجرام (بوتك)</strong><small class="connect-status" id="telegramConnStatus">غير مربوط</small></span><span class="connect-action" data-connect-action>ربط</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="telegramPanel" hidden>
       <div id="telegramConnectBox">
         <label>توكن البوت<input id="telegramToken" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+        <a class="connect-official" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">إنشاء بوت من BotFather ↗</a>
         <button type="button" id="telegramConnectBtn">اربط تيليجرام</button>
       </div>
       <div id="telegramBox" hidden>
@@ -175,10 +191,12 @@
       </div>
       <button type="button" id="telegramDisconnectBtn" hidden>افصل تيليجرام</button>
       <p class="memory-note" id="telegramNote" aria-live="polite"></p>
+      </div>
     </div>
 
-    <div class="connect-card" id="webhookCard">
-      <div class="connect-card-head"><span>ويب هوك</span><span class="connect-status" id="webhookConnStatus">غير مربوط</span></div>
+    <div class="connect-card" id="webhookCard" data-connector-card="webhook" data-search="webhook ويب هوك discord slack">
+      <button class="connect-row" type="button" data-connector-open="webhook" aria-expanded="false" aria-controls="webhookPanel"><span class="connect-icon" aria-hidden="true">↗</span><span class="connect-main"><strong>ويب هوك</strong><small class="connect-status" id="webhookConnStatus">غير مربوط</small></span><span class="connect-action" data-connect-action>ربط</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="webhookPanel" hidden>
       <label>رابط الويب هوك<input id="webhookUrl" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
       <label>الرسالة<textarea id="webhookText" rows="4"></textarea></label>
       <button type="button" id="webhookReviewBtn">راجع ووافق</button>
@@ -189,16 +207,23 @@
       </div>
       <button type="button" id="webhookClearBtn">امسح الرابط</button>
       <p class="memory-note" id="webhookNote" aria-live="polite"></p>
+      </div>
     </div>
 
-    <div class="connect-card" id="whatsappCard">
-      <div class="connect-card-head"><span>واتساب</span><span class="connect-status">قريباً</span></div>
+    <div class="connect-card" id="whatsappCard" data-connector-card="whatsapp" data-search="whatsapp واتساب">
+      <button class="connect-row" type="button" data-connector-open="whatsapp" aria-expanded="false" aria-controls="whatsappPanel"><span class="connect-icon" aria-hidden="true">W</span><span class="connect-main"><strong>واتساب</strong><small class="connect-status" id="whatsappConnStatus">قريباً</small></span><span class="connect-action" data-connect-action>قريباً</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="whatsappPanel" hidden>
       <p>محتاج رقم مخصص ومراجعة ميتا ورسوم محادثات.</p>
+      </div>
     </div>
-    <div class="connect-card" id="metaCard">
-      <div class="connect-card-head"><span>فيسبوك وإنستجرام</span><span class="connect-status">قريباً</span></div>
+    <div class="connect-card" id="metaCard" data-connector-card="meta" data-search="facebook instagram meta فيسبوك إنستجرام انستجرام">
+      <button class="connect-row" type="button" data-connector-open="meta" aria-expanded="false" aria-controls="metaPanel"><span class="connect-icon" aria-hidden="true">M</span><span class="connect-main"><strong>فيسبوك وإنستجرام</strong><small class="connect-status" id="metaConnStatus">قريباً</small></span><span class="connect-action" data-connect-action>قريباً</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
+      <div class="connect-panel" id="metaPanel" hidden>
       <p>محتاج تطبيق ميتا ومراجعة صلاحيات النشر.</p>
+      </div>
     </div>
+    <div id="programCatalog"></div>
+    <div class="connect-panel program-panel" id="programPanel" hidden></div>
     </div>
   </details>
 

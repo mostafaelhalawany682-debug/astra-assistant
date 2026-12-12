@@ -7,29 +7,145 @@
 (function (global) {
   "use strict";
 
-  // سجل الموصلات: حالة كل موصل وصلاحياته في صورة واحدة نظيفة.
+  // سجل الموصلات: كل البرامج المهمة في صورة واحدة نظيفة.
+  // live = ربط فعلي من الواجهة، setup = محتاج تطبيق/مراجعة/إعداد صاحب
+  // المشروع قبل الربط العام، inchat = مالوش ربط حساب عام ويشتغل هنا،
+  // soon = مرحلة لاحقة معلنة بصراحة. لا زر وهمي ولا ادعاء تنفيذ.
+  function conn(id, name, category, status, mode, description, connectUrl, extra) {
+    var c = { id: id, name: name, category: category, status: status, mode: mode,
+      description: description, connectUrl: connectUrl || "", scopes: [],
+      writeTool: null, note: description, icon: name.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "•" };
+    if (extra) Object.keys(extra).forEach(function (k) { c[k] = extra[k]; });
+    return c;
+  }
+  var SETUP_NOTE = "محتاج تطبيق وصلاحيات من صاحب المشروع قبل الربط العام؛ الضغط يفتح صفحة الإعداد الرسمية.";
+  var INCHAT_NOTE = "مالوش ربط حساب عام؛ اشتغل عليه هنا في المحادثة وصدّر النتيجة للبرنامج.";
   var CONNECTORS = [
-    { id: "gmail", name: "الإيميل (Gmail)", status: "live",
-      scopes: ["gmail.readonly", "gmail.send"], writeTool: "gmail.send_reply" },
-    { id: "github", name: "GitHub", status: "live",
-      scopes: ["repo"], writeTool: "github.push" },
-    { id: "calendar", name: "تقويم جوجل", status: "live",
-      scopes: ["calendar.events"], writeTool: "calendar.add" },
-    { id: "drive", name: "Google Drive", status: "live",
-      scopes: ["drive.file"], writeTool: "drive.create" },
-    { id: "telegram", name: "تيليجرام (بوتك)", status: "live",
-      scopes: ["bot-token"], writeTool: "telegram.send" },
-    { id: "webhook", name: "ويب هوك (Discord وغيره)", status: "live",
-      scopes: ["webhook-url"], writeTool: "webhook.send" },
-    { id: "whatsapp", name: "واتساب", status: "soon",
-      scopes: [], writeTool: null, note: "محتاج رقم مخصص ومراجعة ميتا ورسوم محادثات." },
-    { id: "meta", name: "فيسبوك وإنستجرام", status: "soon",
-      scopes: [], writeTool: null, note: "محتاج تطبيق ميتا ومراجعة صلاحيات النشر." }
+    conn("gmail", "الإيميل (Gmail)", "جوجل", "live", "google", "اقرأ إيميلك وجهّز ردوداً، والإرسال بموافقتك.", "https://console.cloud.google.com/apis/library/gmail.googleapis.com",
+      { scopes: ["gmail.readonly", "gmail.send"], writeTool: "gmail.send_reply", icon: "G" }),
+    conn("calendar", "تقويم جوجل", "جوجل", "live", "google", "شوف أحداثك وضيف حدث بموافقتك.", "https://console.cloud.google.com/apis/library/calendar-json.googleapis.com",
+      { scopes: ["calendar.events"], writeTool: "calendar.add", icon: "31" }),
+    conn("drive", "Google Drive", "جوجل", "live", "google", "ملفات Astra في Drive، إنشاء بموافقتك.", "https://console.cloud.google.com/apis/library/drive.googleapis.com",
+      { scopes: ["drive.file"], writeTool: "drive.create", icon: "D" }),
+    conn("youtube", "YouTube", "جوجل", "live", "google", "اربط قناتك وشوف بياناتها.", "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+      { scopes: ["youtube.readonly"], scopeUrl: "https://www.googleapis.com/auth/youtube.readonly", icon: "▶" }),
+    conn("sheets", "Google Sheets", "جوجل", "live", "google", "اقرأ جدولاً واعمل جدولاً جديداً بموافقتك.", "https://console.cloud.google.com/apis/library/sheets.googleapis.com",
+      { scopes: ["spreadsheets"], scopeUrl: "https://www.googleapis.com/auth/spreadsheets", writeTool: "sheets.create", icon: "S" }),
+    conn("docs", "Google Docs", "جوجل", "live", "google", "اقرأ مستنداً واعمل مستنداً بموافقتك.", "https://console.cloud.google.com/apis/library/docs.googleapis.com",
+      { scopes: ["documents"], scopeUrl: "https://www.googleapis.com/auth/documents", writeTool: "docs.create", icon: "D" }),
+    conn("tasks", "Google Tasks", "جوجل", "live", "google", "شوف قوائم مهامك وضيف مهمة بموافقتك.", "https://console.cloud.google.com/apis/library/tasks.googleapis.com",
+      { scopes: ["tasks"], scopeUrl: "https://www.googleapis.com/auth/tasks", writeTool: "tasks.create", icon: "✓" }),
+
+    conn("notion", "Notion", "شغل وتنظيم", "live", "token", "ابحث في صفحاتك واعمل صفحة بموافقتك.", "https://www.notion.so/my-integrations",
+      { scopes: ["internal-token"], writeTool: "notion.create_page", icon: "N" }),
+    conn("trello", "Trello", "شغل وتنظيم", "live", "token", "شوف لوحاتك واعمل كارت بموافقتك.", "https://trello.com/power-ups/admin",
+      { scopes: ["api-key", "token"], writeTool: "trello.create_card", icon: "T" }),
+    conn("todoist", "Todoist", "شغل وتنظيم", "live", "token", "شوف مهامك وضيف مهمة بموافقتك.", "https://todoist.com/app/settings/integrations/developer",
+      { scopes: ["api-token"], writeTool: "todoist.create_task", icon: "✓" }),
+    conn("microsoft365", "Microsoft 365", "شغل وتنظيم", "setup", "oauth", "Outlook وOneDrive وTeams وOffice. " + SETUP_NOTE, "https://portal.azure.com/", { icon: "M" }),
+    conn("asana", "Asana", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://app.asana.com/0/my-apps", { icon: "A" }),
+    conn("clickup", "ClickUp", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://app.clickup.com/settings/apps", { icon: "C" }),
+    conn("monday", "monday.com", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://monday.com/developers/apps", { icon: "M" }),
+    conn("airtable", "Airtable", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://airtable.com/create/tokens", { icon: "A" }),
+    conn("jira", "Jira", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://id.atlassian.com/manage-profile/security/api-tokens", { icon: "J" }),
+    conn("confluence", "Confluence", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://id.atlassian.com/manage-profile/security/api-tokens", { icon: "C" }),
+    conn("calendly", "Calendly", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://calendly.com/integrations/api_keys", { icon: "C" }),
+    conn("zoom", "Zoom", "شغل وتنظيم", "setup", "oauth", SETUP_NOTE, "https://marketplace.zoom.us/develop/build", { icon: "Z" }),
+
+    conn("telegram", "تيليجرام (بوتك)", "تواصل", "live", "token", "ابعت لقناتك أو محادثة ببوتك وبموافقتك.", "https://t.me/BotFather",
+      { scopes: ["bot-token"], writeTool: "telegram.send", icon: "T" }),
+    conn("slack", "Slack", "تواصل", "live", "webhook", "ابعت لقناة Slack برابط ويب هوك وبموافقتك.", "https://api.slack.com/messaging/webhooks",
+      { scopes: ["webhook-url"], writeTool: "webhook.send", icon: "S" }),
+    conn("discord", "Discord", "تواصل", "live", "webhook", "ابعت لقناة Discord برابط ويب هوك وبموافقتك.", "https://discord.com/developers/docs/resources/webhook",
+      { scopes: ["webhook-url"], writeTool: "webhook.send", icon: "D" }),
+    conn("whatsapp", "واتساب", "تواصل", "soon", "oauth", "محتاج رقم مخصص ومراجعة ميتا ورسوم محادثات.", "https://developers.facebook.com/apps/", { icon: "W" }),
+    conn("meta", "فيسبوك وإنستجرام", "تواصل", "soon", "oauth", "محتاج تطبيق ميتا ومراجعة صلاحيات النشر.", "https://developers.facebook.com/apps/", { icon: "M" }),
+    conn("tiktok", "TikTok", "تواصل", "setup", "oauth", SETUP_NOTE, "https://developers.tiktok.com/apps/", { icon: "T" }),
+    conn("x", "X", "تواصل", "setup", "oauth", SETUP_NOTE, "https://developer.x.com/en/portal/dashboard", { icon: "X" }),
+    conn("linkedin", "LinkedIn", "تواصل", "setup", "oauth", SETUP_NOTE, "https://www.linkedin.com/developers/apps", { icon: "in" }),
+    conn("pinterest", "Pinterest", "تواصل", "setup", "oauth", SETUP_NOTE, "https://developers.pinterest.com/apps/", { icon: "P" }),
+    conn("snapchat", "Snapchat", "تواصل", "setup", "oauth", SETUP_NOTE, "https://business.snapchat.com/", { icon: "S" }),
+
+    conn("github", "GitHub", "ملفات وبرمجة", "live", "token", "ارفع ملفات على حسابك بموافقتك.", "https://github.com/settings/tokens",
+      { scopes: ["repo"], writeTool: "github.push", icon: "GH" }),
+    conn("dropbox", "Dropbox", "ملفات وبرمجة", "live", "token", "شوف ملفاتك وارفع ملفاً نصياً بموافقتك.", "https://www.dropbox.com/developers/apps",
+      { scopes: ["access-token"], writeTool: "dropbox.upload", icon: "D" }),
+    conn("webhook", "ويب هوك", "ملفات وبرمجة", "live", "webhook", "ابعت لأي خدمة برابط ويب هوك وبموافقتك.", "",
+      { scopes: ["webhook-url"], writeTool: "webhook.send", icon: "↗" }),
+    conn("gitlab", "GitLab", "ملفات وبرمجة", "setup", "oauth", SETUP_NOTE, "https://gitlab.com/-/user_settings/personal_access_tokens", { icon: "G" }),
+    conn("box", "Box", "ملفات وبرمجة", "setup", "oauth", SETUP_NOTE, "https://app.box.com/developers/console", { icon: "B" }),
+    conn("wordpress", "WordPress", "ملفات وبرمجة", "setup", "oauth", SETUP_NOTE, "https://developer.wordpress.com/apps/", { icon: "W" }),
+
+    conn("figma", "Figma", "تصميم وفيديو وذكاء", "live", "token", "اقرأ ملف تصميم وعلّق عليه بموافقتك.", "https://www.figma.com/settings",
+      { scopes: ["personal-access-token"], writeTool: "figma.comment", icon: "F" }),
+    conn("canva", "Canva", "تصميم وفيديو وذكاء", "setup", "oauth", "ربط Canva محتاج تطبيق OAuth وخادم لتبديل الكود قبل الربط العام.", "https://www.canva.dev/docs/apps/rest-apis/authentication/", { icon: "C" }),
+    conn("capcut", "CapCut", "تصميم وفيديو وذكاء", "inchat", "inchat", INCHAT_NOTE, "https://www.capcut.com/", { icon: "C" }),
+    conn("claude", "Claude", "تصميم وفيديو وذكاء", "inchat", "inchat", INCHAT_NOTE, "https://claude.ai/", { icon: "C" }),
+    conn("antigravity", "Antigravity", "تصميم وفيديو وذكاء", "inchat", "inchat", INCHAT_NOTE, "https://antigravity.google/", { icon: "A" }),
+    conn("adobe", "Adobe Creative Cloud", "تصميم وفيديو وذكاء", "setup", "oauth", SETUP_NOTE, "https://developer.adobe.com/console/projects", { icon: "A" }),
+    conn("davinci", "DaVinci Resolve", "تصميم وفيديو وذكاء", "inchat", "inchat", INCHAT_NOTE, "https://www.blackmagicdesign.com/products/davinciresolve", { icon: "D" }),
+    conn("obs", "OBS Studio", "تصميم وفيديو وذكاء", "inchat", "inchat", INCHAT_NOTE, "https://obsproject.com/", { icon: "O" }),
+
+    conn("shopify", "Shopify", "بيع وتسويق", "setup", "oauth", SETUP_NOTE, "https://partners.shopify.com/", { icon: "S" }),
+    conn("woocommerce", "WooCommerce", "بيع وتسويق", "setup", "oauth", SETUP_NOTE, "https://woocommerce.com/document/woocommerce-rest-api/", { icon: "W" }),
+    conn("stripe", "Stripe", "بيع وتسويق", "setup", "oauth", SETUP_NOTE, "https://dashboard.stripe.com/apikeys", { icon: "S" }),
+    conn("paypal", "PayPal", "بيع وتسويق", "setup", "oauth", SETUP_NOTE, "https://developer.paypal.com/dashboard/applications", { icon: "P" }),
+    conn("mailchimp", "Mailchimp", "بيع وتسويق", "setup", "oauth", SETUP_NOTE, "https://admin.mailchimp.com/account/api/", { icon: "M" }),
+    conn("hubspot", "HubSpot", "بيع وتسويق", "setup", "oauth", SETUP_NOTE, "https://app.hubspot.com/private-apps", { icon: "H" }),
+    conn("salesforce", "Salesforce", "بيع وتسويق", "setup", "oauth", SETUP_NOTE, "https://login.salesforce.com/", { icon: "S" }),
+    conn("zapier", "Zapier", "بيع وتسويق", "setup", "webhook", "اعمل Zap برابط ويب هوك، وبعدها اربطه من موصل ويب هوك هنا.", "https://zapier.com/apps/webhook/integrations", { icon: "Z" }),
+    conn("make", "Make", "بيع وتسويق", "setup", "webhook", "اعمل سيناريو برابط ويب هوك، وبعدها اربطه من موصل ويب هوك هنا.", "https://www.make.com/en/integrations", { icon: "M" })
   ];
+  var CONNECTOR_ALIASES = {
+    gmail: "ايميل بريد", calendar: "تقويم مواعيد", drive: "درايف ملفات",
+    youtube: "يوتيوب قناة", sheets: "جداول شيت", docs: "مستندات وورد",
+    tasks: "مهام", notion: "نوشن", trello: "تريلو", todoist: "تودويست مهام",
+    microsoft365: "مايكروسوفت اوتلوك وندرايف تيمز اوفيس", asana: "اسانا",
+    clickup: "كليك اب", monday: "ماندي", airtable: "ايرتابل", jira: "جيرا",
+    confluence: "كونفلوينس", calendly: "كالندلي حجوزات", zoom: "زووم اجتماعات",
+    telegram: "تيليجرام بوت قناة", slack: "سلاك", discord: "ديسكورد",
+    whatsapp: "واتساب", meta: "فيسبوك انستجرام", tiktok: "تيك توك",
+    x: "تويتر اكس", linkedin: "لينكدإن لينكدان", pinterest: "بنترست",
+    snapchat: "سناب شات", github: "جيتهاب كود", dropbox: "دروبوكس ملفات",
+    webhook: "ويب هوك", gitlab: "جيتلاب كود", box: "بوكس ملفات",
+    wordpress: "ووردبريس موقع", figma: "فيجما تصميم", canva: "كانفا تصميم",
+    capcut: "كاب كات مونتاج فيديو", claude: "كلود", antigravity: "انتجرافيتي",
+    adobe: "ادوبي فوتوشوب", davinci: "دافنشي مونتاج", obs: "او بي اس بث",
+    shopify: "شوبيفاي متجر", woocommerce: "ووكومرس متجر", stripe: "سترايب دفع",
+    paypal: "بايبال دفع", mailchimp: "ميلتشيمب ايميل", hubspot: "هبسبوت",
+    salesforce: "سيلزفورس", zapier: "زابير اتمتة", make: "ميك اتمتة"
+  };
+  CONNECTORS.forEach(function (c) { c.aliases = CONNECTOR_ALIASES[c.id] || ""; });
   function connector(id) {
     for (var i = 0; i < CONNECTORS.length; i++)
       if (CONNECTORS[i].id === id) return CONNECTORS[i];
     return null;
+  }
+  function normalizeSearch(text) {
+    return String(text || "").toLowerCase()
+      .replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+      .replace(/\s+/g, " ").trim();
+  }
+  function filterConnectors(list, query) {
+    var q = normalizeSearch(query);
+    if (!q) return list.slice();
+    return list.filter(function (c) {
+      return normalizeSearch([c.id, c.name, c.category, c.description, c.aliases].join(" ")).indexOf(q) >= 0;
+    });
+  }
+  function connectorAction(c, connected) {
+    if (connected) return "manage";
+    if (!c) return "soon";
+    return c.status === "live" ? "connect" : c.status;
+  }
+  function connectorActionLabel(c, connected) {
+    var action = connectorAction(c, connected);
+    return { manage: "إدارة", connect: "ربط", setup: "إعداد", inchat: "استخدام", soon: "قريباً" }[action] || "ربط";
+  }
+  function connectorStatusLabel(c, connected) {
+    if (connected) return "مربوط";
+    if (!c) return "غير مربوط";
+    return { live: "غير مربوط", setup: "يحتاج إعداد", inchat: "داخل المحادثة", soon: "قريباً" }[c.status] || "غير مربوط";
   }
 
   // موافقة مربوطة ببصمة الحمولة نفسها (نفس نمط الإيميل وGitHub).
@@ -57,7 +173,8 @@
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (!r.ok) {
           var msg = (data && data.error && (data.error.message || data.error.description)) ||
-            (data && data.description) || ("خطأ " + r.status);
+            (data && (data.message || data.error_description || data.description)) ||
+            ("خطأ " + r.status);
           var err = new Error(msg); err.status = r.status; throw err;
         }
         return data;
@@ -215,6 +332,237 @@
     });
   };
 
+  // ---------- برامج تتربط فعلياً من المتصفح بتوكن صاحبها ----------
+  // الأسرار من حقول الواجهة لذاكرة الصفحة بس؛ الكتابة بموافقة على بصمة
+  // الحمولة نفسها زي باقي الموصلات.
+  function bearer(token) { return { Authorization: "Bearer " + token }; }
+  function jsonInit(method, headers, body) {
+    var h = { "Content-Type": "application/json" };
+    Object.keys(headers || {}).forEach(function (k) { h[k] = headers[k]; });
+    return { method: method, headers: h,
+      body: body === undefined ? undefined : JSON.stringify(body) };
+  }
+  function figmaFileKey(value) {
+    var text = String(value || "").trim();
+    var m = text.match(/figma\.com\/(?:file|design)\/([A-Za-z0-9]+)/);
+    return m ? m[1] : text;
+  }
+  var ProgramClients = {
+    notion: {
+      connect: function (cred, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.notion.com/v1/users/me", {
+          headers: { Authorization: "Bearer " + cred.token, "Notion-Version": "2022-06-28" }
+        }).then(function (d) { return { account: d.name || "Notion" }; });
+      },
+      read: function (cred, input, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.notion.com/v1/search",
+          jsonInit("POST", { Authorization: "Bearer " + cred.token, "Notion-Version": "2022-06-28" },
+            { query: String(input.query || ""), page_size: 10 }))
+          .then(function (d) {
+            var rows = (d.results || []).map(function (x) {
+              var title = "", props = x.properties || {};
+              Object.keys(props).some(function (k) {
+                var arr = props[k] && props[k].title;
+                if (Array.isArray(arr) && arr[0]) { title = arr[0].plain_text || ""; return true; }
+                return false;
+              });
+              return "• " + (title || x.id) + (x.url ? "\n" + x.url : "");
+            });
+            return rows.length ? rows.join("\n") : "مفيش نتائج.";
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        return jsonRequest(fetchFn, "https://api.notion.com/v1/pages",
+          jsonInit("POST", { Authorization: "Bearer " + cred.token, "Notion-Version": "2022-06-28" }, {
+            parent: { page_id: String(payload.parent || "").trim() },
+            properties: { title: [{ text: { content: String(payload.title || "").trim() } }] }
+          })).then(function (d) { return "اتعملت الصفحة." + (d.url ? "\n" + d.url : ""); });
+      }
+    },
+    figma: {
+      connect: function (cred, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.figma.com/v1/me",
+          { headers: { "X-Figma-Token": cred.token } })
+          .then(function (d) { return { account: d.handle || d.email || "Figma" }; });
+      },
+      read: function (cred, input, fetchFn) {
+        var key = figmaFileKey(input.file);
+        return jsonRequest(fetchFn, "https://api.figma.com/v1/files/" + encodeURIComponent(key),
+          { headers: { "X-Figma-Token": cred.token } })
+          .then(function (d) {
+            return "الملف: " + (d.name || key) + "\nآخر تعديل: " + (d.lastModified || "—");
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        var key = figmaFileKey(payload.file);
+        return jsonRequest(fetchFn,
+          "https://api.figma.com/v1/files/" + encodeURIComponent(key) + "/comments",
+          jsonInit("POST", { "X-Figma-Token": cred.token },
+            { message: String(payload.message || "").trim() }))
+          .then(function () { return "اتنشر التعليق على ملف Figma."; });
+      }
+    },
+    trello: {
+      connect: function (cred, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.trello.com/1/members/me?key=" +
+          encodeURIComponent(cred.key) + "&token=" + encodeURIComponent(cred.token), {})
+          .then(function (d) { return { account: d.fullName || d.username || "Trello" }; });
+      },
+      read: function (cred, input, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.trello.com/1/members/me/boards?key=" +
+          encodeURIComponent(cred.key) + "&token=" + encodeURIComponent(cred.token), {})
+          .then(function (rows) {
+            return rows && rows.length
+              ? rows.map(function (b) { return "• " + b.name + " — " + b.id; }).join("\n")
+              : "مفيش لوحات.";
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        return jsonRequest(fetchFn, "https://api.trello.com/1/cards?key=" +
+          encodeURIComponent(cred.key) + "&token=" + encodeURIComponent(cred.token) +
+          "&idList=" + encodeURIComponent(String(payload.listId || "").trim()) +
+          "&name=" + encodeURIComponent(String(payload.title || "").trim()),
+          { method: "POST" })
+          .then(function (d) { return "اتعمل الكارت." + (d.url ? "\n" + d.url : ""); });
+      }
+    },
+    dropbox: {
+      connect: function (cred, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.dropboxapi.com/2/users/get_current_account",
+          jsonInit("POST", bearer(cred.token)))
+          .then(function (d) {
+            return { account: (d.name && d.name.display_name) || d.email || "Dropbox" };
+          });
+      },
+      read: function (cred, input, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.dropboxapi.com/2/files/list_folder",
+          jsonInit("POST", bearer(cred.token), { path: "", limit: 20 }))
+          .then(function (d) {
+            var rows = (d.entries || []).map(function (x) { return "• " + x.name; });
+            return rows.length ? rows.join("\n") : "المجلد الرئيسي فاضي.";
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        var path = String(payload.path || "").trim();
+        if (path.charAt(0) !== "/") path = "/" + path;
+        return fetchFn("https://content.dropboxapi.com/2/files/upload", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + cred.token,
+            "Content-Type": "application/octet-stream",
+            "Dropbox-API-Arg": JSON.stringify({ path: path, mode: "add", autorename: true }) },
+          body: String(payload.content || "")
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (!r.ok) throw new Error((d && d.error_summary) || ("Dropbox رفض الرفع (" + r.status + ")."));
+            return "اترفع الملف: " + (d.path_display || path);
+          });
+        });
+      }
+    },
+    todoist: {
+      connect: function (cred, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.todoist.com/api/v1/projects",
+          { headers: bearer(cred.token) })
+          .then(function () { return { account: "Todoist" }; });
+      },
+      read: function (cred, input, fetchFn) {
+        return jsonRequest(fetchFn, "https://api.todoist.com/api/v1/tasks",
+          { headers: bearer(cred.token) })
+          .then(function (d) {
+            var rows = Array.isArray(d) ? d : (d.results || d.items || []);
+            return rows.length
+              ? rows.slice(0, 20).map(function (t) { return "• " + t.content; }).join("\n")
+              : "مفيش مهام.";
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        return jsonRequest(fetchFn, "https://api.todoist.com/api/v1/tasks",
+          jsonInit("POST", bearer(cred.token), { content: String(payload.title || "").trim() }))
+          .then(function () { return "اتضافت المهمة في Todoist."; });
+      }
+    },
+    youtube: {
+      read: function (cred, input, fetchFn) {
+        return jsonRequest(fetchFn,
+          "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
+          { headers: bearer(cred.token) }).then(function (d) {
+            var ch = d.items && d.items[0];
+            if (!ch) return "مفيش قناة على الحساب ده.";
+            return "القناة: " + ch.snippet.title + "\nالمشتركين: " +
+              (ch.statistics.subscriberCount || "—") + "\nالفيديوهات: " +
+              (ch.statistics.videoCount || "—");
+          });
+      }
+    },
+    sheets: {
+      read: function (cred, input, fetchFn) {
+        var id = String(input.spreadsheetId || "").trim();
+        var range = String(input.range || "A1:Z20").trim();
+        return jsonRequest(fetchFn, "https://sheets.googleapis.com/v4/spreadsheets/" +
+          encodeURIComponent(id) + "/values/" + encodeURIComponent(range),
+          { headers: bearer(cred.token) }).then(function (d) {
+            var rows = (d.values || []).map(function (r) { return r.join(" | "); });
+            return rows.length ? rows.join("\n") : "النطاق فاضي.";
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        return jsonRequest(fetchFn, "https://sheets.googleapis.com/v4/spreadsheets",
+          jsonInit("POST", bearer(cred.token),
+            { properties: { title: String(payload.title || "").trim() } }))
+          .then(function (d) {
+            return "اتعمل الجدول." + (d.spreadsheetUrl ? "\n" + d.spreadsheetUrl : "");
+          });
+      }
+    },
+    docs: {
+      read: function (cred, input, fetchFn) {
+        var id = String(input.documentId || "").trim();
+        return jsonRequest(fetchFn,
+          "https://docs.googleapis.com/v1/documents/" + encodeURIComponent(id),
+          { headers: bearer(cred.token) }).then(function (d) {
+            var text = [];
+            ((d.body && d.body.content) || []).forEach(function (block) {
+              ((block.paragraph && block.paragraph.elements) || []).forEach(function (e) {
+                if (e.textRun && e.textRun.content) text.push(e.textRun.content);
+              });
+            });
+            return (d.title || "مستند") + "\n" + text.join("").trim().slice(0, 4000);
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        return jsonRequest(fetchFn, "https://docs.googleapis.com/v1/documents",
+          jsonInit("POST", bearer(cred.token), { title: String(payload.title || "").trim() }))
+          .then(function (d) {
+            return "اتعمل المستند." + (d.documentId
+              ? "\nhttps://docs.google.com/document/d/" + d.documentId + "/edit" : "");
+          });
+      }
+    },
+    tasks: {
+      read: function (cred, input, fetchFn) {
+        return jsonRequest(fetchFn, "https://tasks.googleapis.com/tasks/v1/users/@me/lists",
+          { headers: bearer(cred.token) }).then(function (d) {
+            var rows = (d.items || []).map(function (x) { return "• " + x.title + " — " + x.id; });
+            return rows.length ? rows.join("\n") : "مفيش قوائم مهام.";
+          });
+      },
+      write: function (cred, payload, approval, fetchFn) {
+        assertApproval(payload, approval);
+        return jsonRequest(fetchFn, "https://tasks.googleapis.com/tasks/v1/lists/" +
+          encodeURIComponent(String(payload.tasklistId || "").trim()) + "/tasks",
+          jsonInit("POST", bearer(cred.token), { title: String(payload.title || "").trim() }))
+          .then(function () { return "اتضافت المهمة في Google Tasks."; });
+      }
+    }
+  };
+
   var api = {
     CONNECTORS: CONNECTORS, connector: connector,
     fingerprint: fingerprint, createApproval: createApproval, assertApproval: assertApproval,
@@ -222,7 +570,11 @@
     CalendarClient: CalendarClient, DriveClient: DriveClient,
     TelegramClient: TelegramClient, WebhookClient: WebhookClient,
     validTelegramToken: validTelegramToken, validChatId: validChatId,
-    validWebhookUrl: validWebhookUrl, webhookPayload: webhookPayload
+    validWebhookUrl: validWebhookUrl, webhookPayload: webhookPayload,
+    normalizeSearch: normalizeSearch, filterConnectors: filterConnectors,
+    connectorAction: connectorAction, connectorActionLabel: connectorActionLabel,
+    connectorStatusLabel: connectorStatusLabel, figmaFileKey: figmaFileKey,
+    ProgramClients: ProgramClients
   };
   global.AstraConnectors = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -245,8 +597,12 @@
       var el = $(id);
       if (el && el.textContent && el.textContent.indexOf("غير مربوط") < 0) live++;
     });
+    Object.keys(programState).forEach(function (id) {
+      if (programState[id] && programState[id].connected) live++;
+    });
     var el = $("connectorsSummary");
     if (el) el.textContent = live ? live + " مربوط" : "";
+    syncConnectorRows();
   }
 
   // بوابة موافقة موحدة لكل كتابة: مراجعة ← موافقة صريحة ← تنفيذ ← تأكيد.
@@ -518,12 +874,478 @@
     render();
   }
 
+  // ---------- كتالوج البرامج والضغط المباشر للربط ----------
+  var EXISTING_IDS = { gmail: 1, github: 1, calendar: 1, drive: 1,
+    telegram: 1, webhook: 1, whatsapp: 1, meta: 1 };
+  var programState = {}; // أسرار البرامج في ذاكرة الصفحة فقط
+  var selectedProgramId = "";
+  var PROGRAM_ACTIONS = {
+    notion: { credentials: [{ id: "token", label: "توكن Notion", type: "password" }],
+      readLabel: "ابحث في Notion", readFields: [{ id: "query", label: "كلمة البحث" }],
+      writeLabel: "إنشاء صفحة", writeFields: [
+        { id: "parent", label: "معرّف الصفحة الأم" }, { id: "title", label: "عنوان الصفحة" }] },
+    figma: { credentials: [{ id: "token", label: "توكن Figma", type: "password" }],
+      readLabel: "اقرأ ملف Figma", readFields: [{ id: "file", label: "رابط أو معرّف الملف" }],
+      writeLabel: "نشر تعليق", writeFields: [
+        { id: "file", label: "رابط أو معرّف الملف" }, { id: "message", label: "التعليق", type: "textarea" }] },
+    trello: { credentials: [
+        { id: "key", label: "مفتاح Trello API", type: "password" },
+        { id: "token", label: "توكن Trello", type: "password" }],
+      readLabel: "لوحاتي", readFields: [],
+      writeLabel: "إنشاء كارت", writeFields: [
+        { id: "listId", label: "معرّف القائمة" }, { id: "title", label: "عنوان الكارت" }] },
+    dropbox: { credentials: [{ id: "token", label: "توكن Dropbox", type: "password" }],
+      readLabel: "ملفاتي", readFields: [],
+      writeLabel: "رفع ملف نصي", writeFields: [
+        { id: "path", label: "اسم الملف" }, { id: "content", label: "المحتوى", type: "textarea" }] },
+    todoist: { credentials: [{ id: "token", label: "توكن Todoist", type: "password" }],
+      readLabel: "مهامي", readFields: [],
+      writeLabel: "إضافة مهمة", writeFields: [{ id: "title", label: "المهمة" }] },
+    youtube: { readLabel: "بيانات قناتي", readFields: [] },
+    sheets: { readLabel: "اقرأ جدولاً", readFields: [
+        { id: "spreadsheetId", label: "معرّف الجدول" }, { id: "range", label: "النطاق (A1:Z20)" }],
+      writeLabel: "إنشاء جدول", writeFields: [{ id: "title", label: "اسم الجدول" }] },
+    docs: { readLabel: "اقرأ مستنداً", readFields: [{ id: "documentId", label: "معرّف المستند" }],
+      writeLabel: "إنشاء مستند", writeFields: [{ id: "title", label: "اسم المستند" }] },
+    tasks: { readLabel: "قوائم مهامي", readFields: [],
+      writeLabel: "إضافة مهمة", writeFields: [
+        { id: "tasklistId", label: "معرّف قائمة المهام" }, { id: "title", label: "المهمة" }] }
+  };
+  var INCHAT_PROMPTS = {
+    capcut: "اعمل لي خطة فيديو CapCut: ",
+    claude: "اكتب لي نصاً جاهزاً للاستخدام في Claude: ",
+    antigravity: "ابني لي تطبيقاً بـAntigravity: ",
+    davinci: "اعمل لي خطة مونتاج DaVinci Resolve: ",
+    obs: "ظبط لي مشهد OBS Studio: "
+  };
+  function makeEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  function isExistingConnected(id) {
+    var el = $(id + "ConnStatus");
+    return !!(el && el.textContent && el.textContent.indexOf("غير مربوط") < 0 &&
+      el.textContent.indexOf("قريباً") < 0);
+  }
+  function isProgramConnected(c) {
+    if (c.id === "slack" || c.id === "discord") return isExistingConnected("webhook");
+    return !!(programState[c.id] && programState[c.id].connected);
+  }
+  function syncConnectorRows() {
+    document.querySelectorAll("[data-connector-card]").forEach(function (card) {
+      var id = card.getAttribute("data-connector-card");
+      var c = connector(id);
+      if (!c) return;
+      var connected = EXISTING_IDS[id] ? isExistingConnected(id) : isProgramConnected(c);
+      var action = card.querySelector("[data-connect-action]");
+      if (action) action.textContent = connectorActionLabel(c, connected);
+      if (!EXISTING_IDS[id]) {
+        var status = card.querySelector(".connect-status");
+        if (status) status.textContent = connected && programState[id] && programState[id].account
+          ? "مربوط " + programState[id].account : connectorStatusLabel(c, connected);
+      }
+      card.classList.toggle("is-connected", connected);
+    });
+  }
+  function closeConnectorPanels(exceptId) {
+    document.querySelectorAll("[data-connector-open]").forEach(function (row) {
+      var id = row.getAttribute("data-connector-open");
+      if (id === exceptId) return;
+      row.setAttribute("aria-expanded", "false");
+      var panel = $(row.getAttribute("aria-controls"));
+      if (panel) panel.hidden = true;
+    });
+    if (exceptId !== selectedProgramId) {
+      var programPanel = $("programPanel");
+      if (programPanel) programPanel.hidden = true;
+      selectedProgramId = "";
+    }
+  }
+  function focusPanel(panel) {
+    if (!panel) return;
+    panel.tabIndex = -1;
+    panel.focus({ preventScroll: true });
+  }
+  function openExistingConnector(id) {
+    var card = document.querySelector('[data-connector-card="' + id + '"]');
+    var row = document.querySelector('[data-connector-open="' + id + '"]');
+    var panel = $(id + "Panel");
+    var c = connector(id);
+    if (!card || !row || !panel || !c) return;
+    var connected = isExistingConnected(id);
+    if (!panel.hidden && (connected || c.status === "soon")) {
+      panel.hidden = true;
+      row.setAttribute("aria-expanded", "false");
+      return;
+    }
+    closeConnectorPanels(id);
+    panel.hidden = false;
+    row.setAttribute("aria-expanded", "true");
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (!connected && c.status === "live") {
+      if (id === "gmail" || id === "calendar" || id === "drive") {
+        var connectBtn = $(id + "ConnectBtn");
+        if (connectBtn && !connectBtn.hidden && !connectBtn.disabled) {
+          connectBtn.click();
+          return;
+        }
+      }
+      var first = panel.querySelector("input:not([type=checkbox]), textarea");
+      if (first && !first.closest("[hidden]")) { first.focus(); return; }
+    }
+    focusPanel(panel);
+  }
+  function officialLink(c) {
+    if (!c.connectUrl) return null;
+    var label = c.mode === "token" ? "احصل على التوكن ↗"
+      : c.status === "setup" || c.status === "soon" ? "افتح إعداد الربط ↗"
+      : c.status === "inchat" ? "افتح البرنامج ↗" : "إعداد API ↗";
+    var a = makeEl("a", "connect-official", label);
+    a.href = c.connectUrl;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  }
+  function fieldControl(prefix, field) {
+    var label = makeEl("label", "", field.label);
+    var input = document.createElement(field.type === "textarea" ? "textarea" : "input");
+    input.id = prefix + field.id;
+    if (field.type !== "textarea") input.type = field.type || "text";
+    if (field.type === "textarea") input.rows = 4;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    if (field.type === "password") input.dir = "ltr";
+    label.appendChild(input);
+    return label;
+  }
+  function fieldValues(prefix, fields) {
+    var values = {};
+    (fields || []).forEach(function (field) {
+      var el = $(prefix + field.id);
+      values[field.id] = el ? el.value.trim() : "";
+    });
+    return values;
+  }
+  function requireFields(values, fields) {
+    var missing = (fields || []).filter(function (field) { return !values[field.id]; });
+    if (missing.length) throw new Error("اكتب " + missing[0].label + " الأول.");
+  }
+  function renderProgramPanel(c) {
+    var panel = $("programPanel");
+    if (!panel) return;
+    panel.textContent = "";
+    var connected = isProgramConnected(c);
+    var head = makeEl("div", "program-head");
+    head.appendChild(makeEl("span", "connect-icon", c.icon));
+    var title = makeEl("div", "connect-main");
+    title.appendChild(makeEl("strong", "", c.name));
+    title.appendChild(makeEl("small", "connect-status", connectorStatusLabel(c, connected)));
+    head.appendChild(title);
+    panel.appendChild(head);
+    panel.appendChild(makeEl("p", "program-desc", c.description));
+    var link = officialLink(c);
+    if (link) panel.appendChild(link);
+    var noteEl = makeEl("p", "memory-note", "");
+    noteEl.id = "programNote";
+    noteEl.setAttribute("aria-live", "polite");
+
+    if (c.status === "setup" || c.status === "soon") {
+      panel.appendChild(noteEl);
+      note("programNote", "صفحة الإعداد الرسمية اتفتحت. الربط العام يشتغل بعد إعداد التطبيق والصلاحيات.");
+      return;
+    }
+    if (c.status === "inchat") {
+      var useBtn = makeEl("button", "", "استخدمه هنا في المحادثة");
+      useBtn.type = "button";
+      useBtn.onclick = function () {
+        var drawer = $("drawer"), scrim = $("scrim"), input = $("input");
+        if (drawer) { drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); }
+        if (scrim) scrim.classList.remove("show");
+        if (input) {
+          input.value = INCHAT_PROMPTS[c.id] || ("اعمل لي مهمة " + c.name + ": ");
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.focus();
+        }
+      };
+      panel.appendChild(useBtn);
+      panel.appendChild(noteEl);
+      return;
+    }
+
+    var action = PROGRAM_ACTIONS[c.id] || {};
+    var state = programState[c.id] || {};
+    if (!connected) {
+      if (c.mode === "google") {
+        var googleBtn = makeEl("button", "", "اربط " + c.name + " بجوجل");
+        googleBtn.type = "button";
+        googleBtn.id = "programConnectBtn";
+        googleBtn.onclick = function () { startGoogleProgram(c); };
+        panel.appendChild(googleBtn);
+      } else {
+        (action.credentials || []).forEach(function (field) {
+          panel.appendChild(fieldControl("programCred-", field));
+        });
+        var tokenBtn = makeEl("button", "", "اربط " + c.name);
+        tokenBtn.type = "button";
+        tokenBtn.id = "programConnectBtn";
+        tokenBtn.onclick = function () { connectTokenProgram(c); };
+        panel.appendChild(tokenBtn);
+        panel.appendChild(makeEl("p", "program-desc", "التوكن يقعد في ذاكرة الصفحة بس، ومش بيتحفظ."));
+      }
+      panel.appendChild(noteEl);
+      return;
+    }
+
+    var account = makeEl("p", "program-desc",
+      "مربوط" + (state.account ? ": " + state.account : "") + " ✓");
+    panel.appendChild(account);
+    var disconnect = makeEl("button", "", "افصل " + c.name);
+    disconnect.type = "button";
+    disconnect.onclick = function () { disconnectProgram(c); };
+    panel.appendChild(disconnect);
+
+    (action.readFields || []).forEach(function (field) {
+      panel.appendChild(fieldControl("programRead-", field));
+    });
+    var readBtn = makeEl("button", "", action.readLabel || "اقرأ");
+    readBtn.type = "button";
+    readBtn.onclick = function () {
+      var input = fieldValues("programRead-", action.readFields || []);
+      try { requireFields(input, action.readFields || []); }
+      catch (e) { note("programNote", e.message); return; }
+      note("programNote", "بنقرأ…");
+      ProgramClients[c.id].read(state.credentials, input, fetch.bind(global))
+        .then(function (text) {
+          $("programResult").textContent = text;
+          $("programResult").hidden = false;
+          note("programNote", "");
+        }).catch(function (e) { note("programNote", "القراءة ما كملتش: " + e.message); });
+    };
+    panel.appendChild(readBtn);
+    var result = makeEl("div", "gmail-body", "");
+    result.id = "programResult";
+    result.hidden = true;
+    panel.appendChild(result);
+
+    if (action.writeLabel && c.writeTool) {
+      (action.writeFields || []).forEach(function (field) {
+        panel.appendChild(fieldControl("programWrite-", field));
+      });
+      var reviewBtn = makeEl("button", "", action.writeLabel + " — راجع ووافق");
+      reviewBtn.type = "button";
+      reviewBtn.id = "programReviewBtn";
+      panel.appendChild(reviewBtn);
+      var review = makeEl("div", "gmail-review", "");
+      review.id = "programReview";
+      review.hidden = true;
+      var reviewText = makeEl("div", "gmail-body", "");
+      reviewText.id = "programReviewText";
+      var approveBtn = makeEl("button", "", "أوافق وأنفّذ");
+      approveBtn.type = "button";
+      approveBtn.id = "programApproveBtn";
+      var cancelBtn = makeEl("button", "", "إلغاء");
+      cancelBtn.type = "button";
+      cancelBtn.id = "programCancelBtn";
+      review.appendChild(reviewText);
+      review.appendChild(approveBtn);
+      review.appendChild(cancelBtn);
+      panel.appendChild(review);
+    }
+    panel.appendChild(noteEl);
+
+    if (action.writeLabel && c.writeTool) {
+      approvalFlow({
+        toolId: c.writeTool, noteId: "programNote",
+        reviewBtnId: "programReviewBtn", approveBtnId: "programApproveBtn",
+        cancelBtnId: "programCancelBtn", reviewId: "programReview",
+        reviewTextId: "programReviewText",
+        inputIds: (action.writeFields || []).map(function (f) { return "programWrite-" + f.id; }),
+        payload: function () {
+          var payload = fieldValues("programWrite-", action.writeFields || []);
+          requireFields(payload, action.writeFields || []);
+          return payload;
+        },
+        summary: function () { return action.writeLabel + " في " + c.name; },
+        reviewText: function (payload) {
+          return (action.writeFields || []).map(function (field) {
+            return field.label + ": " + payload[field.id];
+          }).join("\n");
+        },
+        execute: function (payload, approval) {
+          return ProgramClients[c.id].write(state.credentials, payload, approval, fetch.bind(global));
+        },
+        doneText: function (text) { return "تم ✓ " + text; }
+      });
+    }
+  }
+  function startGoogleProgram(c) {
+    googleConnect(c.scopeUrl, function (token) {
+      programState[c.id] = { connected: true, account: "حساب جوجل",
+        credentials: { token: token } };
+      renderProgramPanel(c);
+      syncConnectorRows();
+      updateSummary();
+      note("programNote", "اتربط ✓");
+    }, "programNote");
+  }
+  function connectTokenProgram(c) {
+    var action = PROGRAM_ACTIONS[c.id] || {};
+    var credentials = fieldValues("programCred-", action.credentials || []);
+    try { requireFields(credentials, action.credentials || []); }
+    catch (e) { note("programNote", e.message); return; }
+    note("programNote", "بنربط…");
+    ProgramClients[c.id].connect(credentials, fetch.bind(global))
+      .then(function (res) {
+        programState[c.id] = { connected: true, account: res.account || c.name,
+          credentials: credentials };
+        renderProgramPanel(c);
+        syncConnectorRows();
+        updateSummary();
+        note("programNote", "اتربط ✓ التوكن في ذاكرة الصفحة بس.");
+      }).catch(function (e) {
+        note("programNote", "الربط ما كملش: " + (e.message || "اتأكد من التوكن."));
+      });
+  }
+  function disconnectProgram(c) {
+    var state = programState[c.id] || {};
+    function done() {
+      delete programState[c.id];
+      renderProgramPanel(c);
+      syncConnectorRows();
+      updateSummary();
+      note("programNote", "اتفصل ✓");
+    }
+    if (c.mode === "google" && state.credentials && state.credentials.token)
+      googleDisconnect(state.credentials.token, done);
+    else done();
+  }
+  function openProgram(c, card, row) {
+    if (c.id === "slack" || c.id === "discord") {
+      openExistingConnector("webhook");
+      note("webhookNote", "الصق رابط ويب هوك " + c.name + " هنا، وبعدها راجع ووافق على الرسالة.");
+      return;
+    }
+    var panel = $("programPanel");
+    if (!panel) return;
+    if (selectedProgramId === c.id && !panel.hidden &&
+        (isProgramConnected(c) || c.status !== "live")) {
+      panel.hidden = true;
+      row.setAttribute("aria-expanded", "false");
+      selectedProgramId = "";
+      return;
+    }
+    closeConnectorPanels(c.id);
+    selectedProgramId = c.id;
+    renderProgramPanel(c);
+    card.parentNode.insertBefore(panel, card.nextSibling);
+    panel.hidden = false;
+    row.setAttribute("aria-expanded", "true");
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+
+    if (c.status === "setup" || c.status === "soon") {
+      if (c.connectUrl) global.open(c.connectUrl, "_blank", "noopener,noreferrer");
+      focusPanel(panel);
+      return;
+    }
+    if (c.status === "inchat") { focusPanel(panel); return; }
+    if (!isProgramConnected(c)) {
+      if (c.mode === "google") { startGoogleProgram(c); return; }
+      var first = panel.querySelector("input, textarea");
+      if (first) { first.focus(); return; }
+    }
+    focusPanel(panel);
+  }
+  function renderCatalog() {
+    var host = $("programCatalog");
+    if (!host) return;
+    host.textContent = "";
+    var groups = {};
+    CONNECTORS.forEach(function (c) {
+      if (EXISTING_IDS[c.id]) return;
+      if (!groups[c.category]) {
+        var group = makeEl("div", "connector-group");
+        group.setAttribute("data-connector-group", c.category);
+        group.appendChild(makeEl("h3", "connector-group-title", c.category));
+        host.appendChild(group);
+        groups[c.category] = group;
+      }
+      var card = makeEl("div", "connect-card");
+      card.setAttribute("data-connector-card", c.id);
+      card.setAttribute("data-search", [c.id, c.name, c.category, c.description, c.aliases].join(" "));
+      var row = makeEl("button", "connect-row");
+      row.type = "button";
+      row.setAttribute("data-connector-open", c.id);
+      row.setAttribute("aria-expanded", "false");
+      row.setAttribute("aria-controls", "programPanel");
+      row.appendChild(makeEl("span", "connect-icon", c.icon));
+      var main = makeEl("span", "connect-main");
+      main.appendChild(makeEl("strong", "", c.name));
+      main.appendChild(makeEl("small", "connect-status", connectorStatusLabel(c, false)));
+      row.appendChild(main);
+      var action = makeEl("span", "connect-action", connectorActionLabel(c, false));
+      action.setAttribute("data-connect-action", "");
+      row.appendChild(action);
+      var chevron = makeEl("span", "connect-chevron", "‹");
+      chevron.setAttribute("aria-hidden", "true");
+      row.appendChild(chevron);
+      row.onclick = function () { openProgram(c, card, row); };
+      card.appendChild(row);
+      groups[c.category].appendChild(card);
+    });
+  }
+  function bindConnectorCatalog() {
+    renderCatalog();
+    document.querySelectorAll("[data-connector-card]").forEach(function (card) {
+      var id = card.getAttribute("data-connector-card");
+      if (!EXISTING_IDS[id]) return;
+      var row = card.querySelector("[data-connector-open]");
+      if (row) row.onclick = function () { openExistingConnector(id); };
+    });
+    var search = $("connectorSearch");
+    if (search) search.addEventListener("input", function () {
+      var q = normalizeSearch(search.value);
+      var visible = 0;
+      document.querySelectorAll("[data-connector-card]").forEach(function (card) {
+        var match = !q || normalizeSearch(card.getAttribute("data-search") || "").indexOf(q) >= 0;
+        card.hidden = !match;
+        if (match) visible++;
+      });
+      document.querySelectorAll("[data-connector-group]").forEach(function (group) {
+        var any = Array.prototype.some.call(
+          group.querySelectorAll("[data-connector-card]"), function (card) { return !card.hidden; });
+        group.hidden = !any;
+      });
+      var empty = $("connectorEmpty");
+      if (empty) empty.hidden = visible !== 0;
+      if (q) closeConnectorPanels("");
+    });
+    var openBtn = $("connectorsBtn");
+    if (openBtn) openBtn.onclick = function () {
+      var drawer = $("drawer"), scrim = $("scrim"), section = $("connectorsSection");
+      if (drawer) { drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); }
+      if (scrim) scrim.classList.add("show");
+      if (section) {
+        section.open = true;
+        setTimeout(function () {
+          section.scrollIntoView({ block: "start", behavior: "smooth" });
+          var summary = section.querySelector("summary");
+          if (summary) summary.focus({ preventScroll: true });
+        }, 60);
+      }
+    };
+    syncConnectorRows();
+  }
+
   function bind() {
     bindCalendar(); bindDrive(); bindTelegram(); bindWebhook();
+    bindConnectorCatalog();
     updateSummary();
     // حالة الإيميل وGitHub تتغير من ملفاتهما؛ الملخص يلحقها.
     if (typeof MutationObserver !== "undefined") {
-      ["gmailConnStatus", "githubConnStatus"].forEach(function (id) {
+      ["gmailConnStatus", "githubConnStatus", "calendarConnStatus",
+       "driveConnStatus", "telegramConnStatus", "webhookConnStatus"].forEach(function (id) {
         var el = $(id);
         if (el) new MutationObserver(updateSummary).observe(el,
           { childList: true, characterData: true, subtree: true });
