@@ -97,6 +97,31 @@
   </details>
 
   <details class="drawer-section">
+    <summary>GitHub</summary>
+    <div class="connect-card" id="githubCard">
+      <div class="connect-card-head"><span></span><span class="connect-status" id="githubConnStatus">غير مربوط</span></div>
+      <div id="githubConnectBox">
+        <label>توكن GitHub<input id="githubToken" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+        <button type="button" id="githubConnectBtn">اربط GitHub</button>
+      </div>
+      <div id="githubPushBox" hidden>
+        <label>اسم المستودع<input id="githubRepo" type="text" dir="ltr" autocomplete="off" spellcheck="false"></label>
+        <label class="memory-consent"><input type="checkbox" id="githubPrivate"> مستودع خاص</label>
+        <label>مسار الملف<input id="githubPath" type="text" dir="ltr" value="index.html" autocomplete="off" spellcheck="false"></label>
+        <label>محتوى الملف<textarea id="githubContent" rows="6" dir="ltr"></textarea></label>
+        <button type="button" id="githubReviewBtn">راجع ووافق</button>
+        <div id="githubReview" class="gmail-review" hidden>
+          <div class="gmail-body" id="githubReviewText"></div>
+          <button type="button" id="githubApproveBtn">أوافق وأنفّذ</button>
+          <button type="button" id="githubCancelBtn">إلغاء</button>
+        </div>
+      </div>
+      <button type="button" id="githubDisconnectBtn" hidden>افصل GitHub</button>
+      <p class="memory-note" id="githubNote" aria-live="polite"></p>
+    </div>
+  </details>
+
+  <details class="drawer-section">
     <summary>مهامي المجدولة</summary>
     <div class="connect-box">
       <div id="scheduleList"></div>
@@ -169,6 +194,7 @@
 <script src="agent.js"></script>
 <script src="auth.js"></script>
 <script src="gmail.js"></script>
+<script src="github.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

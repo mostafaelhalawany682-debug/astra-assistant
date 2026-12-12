@@ -553,6 +553,27 @@ function runLocalAction(action){
     (m.facts||[]).forEach(f=>lines.push("• "+f));
     return lines.length?lines.join("\n"):"لسه ما حفظتش حاجة عنك. قول «افتكر إن…» وأحفظها.";
   }
+  if(action.type==="memory.profile"){
+    const m=loadMemory();m.enabled=true;
+    if(action.field==="name")m.name=String(action.value||"").slice(0,120);
+    if(action.field==="job")m.job=String(action.value||"").slice(0,160);
+    localStorage.setItem("astra_memory",JSON.stringify(m));renderMemory();
+    return "حفظتها ✓ "+(action.field==="name"?"اسمك: ":"شغلك: ")+action.value;
+  }
+  if(action.type==="schedule.list"){
+    const list=loadSchedules().sort((a,b)=>new Date(a.at)-new Date(b.at));
+    return list.length?list.map(item=>"⏰ "+item.label+" — "+
+      new Date(item.at).toLocaleString("ar-EG",{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"})+
+      (item.repeat==="daily"?" · كل يوم":item.repeat==="weekly"?" · كل أسبوع":"")).join("\n")
+      :"مفيش تذكيرات مجدولة.";
+  }
+  if(action.type==="schedule.cancel"){
+    const list=loadSchedules();
+    const idx=list.findIndex(x=>norm(x.label).includes(norm(action.query)));
+    if(idx<0)return "مش لاقي تذكير بالاسم ده.";
+    const removed=list.splice(idx,1)[0];saveList("astra_schedules",list);renderSchedules();
+    return "اتلغى ✓ «"+removed.label+"»";
+  }
   if(action.type==="notes.add"){
     const notes=loadList("astra_notes");
     notes.push({at:new Date().toISOString(),text:action.text});saveList("astra_notes",notes);
@@ -565,8 +586,11 @@ function runLocalAction(action){
   }
   if(action.type==="tasks.add"){
     const tasks=loadList("astra_tasks");
-    tasks.push({at:new Date().toISOString(),text:action.text,done:false});saveList("astra_tasks",tasks);
-    return "اتضافت ✓ مهامك المفتوحة: "+tasks.filter(t=>!t.done).length;
+    const dueAt=action.due==="tomorrow"?new Date(Date.now()+86400000).toISOString().slice(0,10)
+      :action.due==="today"?new Date().toISOString().slice(0,10):null;
+    tasks.push({at:new Date().toISOString(),text:action.text,done:false,due:dueAt});saveList("astra_tasks",tasks);
+    return "اتضافت ✓"+(dueAt?" (ميعادها "+(action.due==="tomorrow"?"بكرة":"النهارده")+")":"")+
+      " · مهامك المفتوحة: "+tasks.filter(t=>!t.done).length;
   }
   if(action.type==="tasks.done"||action.type==="tasks.remove"){
     const tasks=loadList("astra_tasks");
@@ -578,8 +602,12 @@ function runLocalAction(action){
     return "اتمسحت ✓ «"+removed.text+"»";
   }
   if(action.type==="tasks.list"){
-    const tasks=loadList("astra_tasks").filter(t=>!t.done);
-    return tasks.length?tasks.map((t,i)=>(i+1)+". "+t.text).join("\n"):"مفيش مهام مفتوحة ✓";
+    const today=new Date().toISOString().slice(0,10);
+    const tasks=loadList("astra_tasks").filter(t=>!t.done)
+      .sort((a,b)=>String(a.due||"9999").localeCompare(String(b.due||"9999")));
+    return tasks.length?tasks.map((t,i)=>(i+1)+". "+t.text+
+      (t.due?(t.due<today?" ⚠️ فات ميعادها":t.due===today?" (النهارده)":" ("+t.due+")"):"")).join("\n")
+      :"مفيش مهام مفتوحة ✓";
   }
   if(action.type==="history.search"){
     const q=norm(action.query);const hits=[];

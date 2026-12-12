@@ -353,6 +353,12 @@
 
   // ---------- ذاكرة وملاحظات ومهام وبحث محادثات (تنفيذها في الواجهة) ----------
   function tryMemory(t, original) {
+    let pm = String(original).match(/^(?:اسمي|أنا اسمي|انا اسمي)\s+([\s\S]{2,60})$/);
+    if (pm) return result("memory.add", "ذاكرة", "حفظتها ✓",
+      { localAction: { type: "memory.profile", field: "name", value: pm[1].trim().replace(/[.。]+$/, "") } });
+    pm = String(original).match(/^(?:شغلي|أنا بشتغل|انا بشتغل|مهنتي)\s+([\s\S]{2,80})$/);
+    if (pm) return result("memory.add", "ذاكرة", "حفظتها ✓",
+      { localAction: { type: "memory.profile", field: "job", value: pm[1].trim().replace(/[.。]+$/, "") } });
     let m = String(original).match(/(?:افتكر|احفظ|خليك فاكر|remember)\s*(?:ان|إن|that)?\s*[:：]?\s*([\s\S]+)/i);
     if (m && /(افتكر|احفظ|خليك فاكر|remember)/.test(t) && !/(ملاحظه|ملاحظة)/.test(t)) {
       const fact = m[1].trim().replace(/[.。]+$/, "").slice(0, 200);
@@ -382,8 +388,13 @@
   }
   function tryTasks(t, original) {
     let m = String(original).match(/(?:ضيف|أضف|اضف)\s*(?:لي)?\s*(?:مهمة|مهمه|تاسك)\s*[:：]?\s*([\s\S]+)/);
-    if (m && m[1].trim().length >= 2)
-      return result("tasks.add", "مهامك", "اتضافت ✓", { localAction: { type: "tasks.add", text: m[1].trim().slice(0, 300) } });
+    if (m && m[1].trim().length >= 2) {
+      const raw = m[1].trim();
+      const due = /(بكره|بكرة|غدا|غداً)/.test(normalize(raw)) ? "tomorrow"
+        : /(النهارده|النهاردة|اليوم)/.test(normalize(raw)) ? "today" : null;
+      return result("tasks.add", "مهامك", "اتضافت ✓",
+        { localAction: { type: "tasks.add", text: raw.slice(0, 300), due } });
+    }
     m = String(original).match(/(?:خلصت|أنجزت|انجزت|تم)\s*(?:مهمة|مهمه)\s*[:：]?\s*([\s\S]+)/);
     if (m && m[1].trim())
       return result("tasks.done", "مهامك", "…", { localAction: { type: "tasks.done", query: m[1].trim() } });
@@ -543,6 +554,81 @@
     return null;
   }
 
+  // ---------- أدوات إنجاز إضافية: روابط واستخراج وحساب تجاري وهجري ----------
+  function tryExtraTools(t, original, now) {
+    let m;
+    // سعر بيع بربح مستهدف: "عاوز أكسب 30% على تكلفة 800"
+    m = t.match(/(?:اكسب|ربح|هامش)\s*(\d+(?:\.\d+)?)\s*%\s*(?:علي|على|من)?\s*(?:تكلفه|التكلفه)?\s*(\d[\d,]*(?:\.\d+)?)/);
+    if (m) {
+      const pct = num(m[1]), cost = num(m[2]);
+      if (pct != null && cost > 0) {
+        const sell = cost * (1 + pct / 100);
+        return result("calc", "سعر البيع", "بيع بـ" + fmt(sell) + " (ربح " + fmt(sell - cost) + " = " + fmt(pct) + "% على التكلفة)");
+      }
+    }
+    // خصم عكسي: "بعد خصم 20% بقى 400 كان كام"
+    m = t.match(/بعد\s*خصم\s*(\d+(?:\.\d+)?)\s*%\s*(?:بقي|بقى|اصبح|صار)?\s*(\d[\d,]*(?:\.\d+)?)/);
+    if (m && /(كان|اصل|قبل)/.test(t)) {
+      const pct = num(m[1]), after = num(m[2]);
+      if (pct != null && pct < 100 && after != null)
+        return result("calc", "السعر قبل الخصم", "كان " + fmt(after / (1 - pct / 100)) + " قبل خصم " + fmt(pct) + "%");
+    }
+    // متوسط / مجموع أرقام
+    m = t.match(/(متوسط|مجموع|اجمع|جمع)\s*(?:الارقام|الأرقام|دي|دول)?\s*[:：]?\s*([\d\s,،و+\-.]+)/);
+    if (m && /(متوسط|مجموع|اجمع)/.test(t)) {
+      const nums = (m[2].match(/\d[\d,]*(?:\.\d+)?/g) || []).map(num).filter(v => v != null);
+      if (nums.length >= 2) {
+        const sum = nums.reduce((a, b) => a + b, 0);
+        return result("calc", m[1] === "متوسط" ? "متوسط" : "مجموع",
+          (m[1] === "متوسط" ? "المتوسط: " + fmt(sum / nums.length) : "المجموع: " + fmt(sum)) +
+          " (" + fmt(nums.length) + " أرقام · المجموع " + fmt(sum) + ")");
+      }
+    }
+    // رابط واتساب من رقم (مصري أو دولي) + رسالة اختيارية بعد نقطتين
+    m = String(original).match(/(?:رابط\s*)?واتساب\s*(?:لرقم|ل)?\s*([+\d][\d\s-]{7,}\d)\s*(?:[:：]\s*([\s\S]+))?/);
+    if (m && /(واتساب|whatsapp)/i.test(t)) {
+      let digits = m[1].replace(/\D/g, "");
+      if (digits.startsWith("00")) digits = digits.slice(2);
+      if (/^01\d{9}$/.test(digits)) digits = "20" + digits.slice(1);
+      if (digits.length >= 10 && digits.length <= 15) {
+        const link = "https://wa.me/" + digits + (m[2] && m[2].trim() ? "?text=" + encodeURIComponent(m[2].trim()) : "");
+        return result("link.create", "رابط واتساب", link, { copyText: link });
+      }
+      return result("link.create", "رابط واتساب", "الرقم ده مش كامل. ابعته بكود الدولة أو رقم مصري 11 رقم.");
+    }
+    // رابط خرائط
+    m = String(original).match(/(?:رابط\s*)?(?:خرائط|خريطة|لوكيشن|maps)\s*(?:ل|لـ)?\s*[:：]?\s*([\s\S]+)/i);
+    if (m && m[1].trim().length >= 2 && /(خرائط|خرايط|خريطه|لوكيشن|maps)/.test(t)) {
+      const link = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(m[1].trim());
+      return result("link.create", "رابط خرائط", link, { copyText: link });
+    }
+    // استخراج إيميلات / أرقام موبايل من نص
+    if (/(استخرج|طلع|هات)\s*(?:لي)?\s*(الايميلات|الإيميلات|ايميلات|ارقام الموبايل|أرقام الموبايل|الموبايلات)/.test(t)) {
+      const body = afterColon(original) || String(original);
+      const emails = [...new Set(body.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [])];
+      const phones = [...new Set((body.match(/(?:\+?20)?01[0125]\d{8}/g) || []))];
+      const wantPhones = /(موبايل|الموبايلات)/.test(t);
+      const found = wantPhones ? phones : emails;
+      return result("text.extract", wantPhones ? "أرقام الموبايل" : "الإيميلات",
+        found.length ? found.join("\n") : "مش لاقي " + (wantPhones ? "أرقام موبايل" : "إيميلات") + " في النص.",
+        found.length ? { copyText: found.join("\n") } : {});
+    }
+    // التاريخ الهجري
+    if (/(هجري|الهجري)/.test(t) && /(تاريخ|النهارده|اليوم|كام)/.test(t)) {
+      try {
+        const hijri = new Intl.DateTimeFormat("ar-EG-u-ca-islamic", { day: "numeric", month: "long", year: "numeric" }).format(now);
+        return result("date", "التاريخ الهجري", hijri);
+      } catch (e) { return null; }
+    }
+    // قائمة / إلغاء التذكيرات المجدولة بالكلام
+    if (/^(تذكيراتي|مهامي المجدوله|اعرض تذكيراتي|وريني تذكيراتي)$/.test(t))
+      return result("schedule", "تذكيراتك", "…", { localAction: { type: "schedule.list" } });
+    m = String(original).match(/(?:الغي|إلغاء|امسح|احذف)\s*(?:تذكير|منبه)\s*[:：]?\s*([\s\S]+)/);
+    if (m && m[1].trim().length >= 2)
+      return result("schedule", "تذكيراتك", "…", { localAction: { type: "schedule.cancel", query: m[1].trim() } });
+    return null;
+  }
+
   // ---------- كشف تنفيذ خارجي: تجهيز + موافقة، لا تنفيذ صامت ----------
   const EXTERNAL = [
     { toolId: "social.publish", re: /(?:^|\s)و?(انشر|انشره|انشرها|نزله|نزلها)\s+(?:علي|في|البوست|المنشور|ده|دي|فيسبوك|انستجرام|تيك|يوتيوب|تويتر|اكس)/ },
@@ -570,7 +656,7 @@
     return tryMemory(t, text) || tryNotes(t, text) || tryTasks(t, text) ||
       tryHistorySearch(t, text) || trySchedule(t, text, now) ||
       tryFile(t, text) || tryChecklist(t, text) || tryReminder(t, text) ||
-      tryPassword(t, rand) || tryMoreTools(t, text, now, rand) ||
+      tryPassword(t, rand) || tryExtraTools(t, text, now) || tryMoreTools(t, text, now, rand) ||
       tryConvert(t) || tryCalc(t) ||
       tryDate(t, now) || tryText(t, text) || null;
   }

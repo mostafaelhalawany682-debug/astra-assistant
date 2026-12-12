@@ -24,7 +24,7 @@
     { id: "github.prepare", name: "تجهيز مشروع GitHub", access: "read", requiresApproval: false,
       description: "هيكل ملفات وREADME وأوامر git جاهزة للنسخ جوه المحادثة." },
     { id: "github.push", name: "رفع على GitHub", access: "write", requiresApproval: true,
-      description: "إنشاء مستودع ورفع ملفات على حساب المستخدم — مرحلة ربط لاحقة وبموافقة صريحة." },
+      description: "إنشاء مستودع ورفع ملف على حساب المستخدم المربوط، بموافقة صريحة على المحتوى بالظبط." },
     { id: "social.prepare", name: "تجهيز منشورات وردود سوشيال", access: "read", requiresApproval: false,
       description: "منشورات وردود جاهزة للمراجعة جوه المحادثة." },
     { id: "social.publish", name: "نشر على صفحات التواصل", access: "write", requiresApproval: true,
@@ -58,7 +58,13 @@
     { id: "notes.add", name: "ملاحظات", access: "read", requiresApproval: false,
       description: "حفظ وبحث ملاحظات المستخدم على جهازه." },
     { id: "tasks.add", name: "مهام محفوظة", access: "read", requiresApproval: false,
-      description: "قائمة مهام دائمة على الجهاز: إضافة وإنجاز وحذف." }
+      description: "قائمة مهام دائمة على الجهاز: إضافة وإنجاز وحذف." },
+    { id: "link.create", name: "إنشاء رابط جاهز", access: "read", requiresApproval: false,
+      description: "رابط واتساب من رقم أو رابط خرائط لمكان، جاهز للنسخ والمشاركة." },
+    { id: "text.extract", name: "استخراج من نص", access: "read", requiresApproval: false,
+      description: "استخراج الإيميلات أو أرقام الموبايل من نص يلصقه المستخدم." },
+    { id: "github.connect", name: "ربط حساب GitHub", access: "write", requiresApproval: true,
+      description: "ربط حساب المستخدم بتوكن يلصقه بنفسه؛ التوكن في ذاكرة الصفحة فقط ولا يُحفظ." }
   ];
   var TOOL_BY_ID = {};
   TOOLS.forEach(function (t) { TOOL_BY_ID[t.id] = t; });
