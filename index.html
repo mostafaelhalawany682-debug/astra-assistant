@@ -28,15 +28,15 @@
   <details class="drawer-section">
     <summary>دعواتي</summary>
     <div class="invite-box">
-      <p class="memory-status" id="accountStatus" aria-live="polite"></p>
-      <div class="invite-progress" aria-hidden="true"><span id="inviteProgressBar"></span></div>
-      <p class="memory-status" id="inviteCount" aria-live="polite"></p>
-      <input id="inviteLink" type="text" readonly aria-label="رابط الدعوة الشخصي">
-      <div class="memory-actions">
-        <button type="button" id="inviteCopy">نسخ الرابط</button>
-        <button type="button" id="inviteShare">مشاركة</button>
+      <div class="invite-head"><strong id="inviteRemaining">–</strong><span id="inviteCount" aria-live="polite"></span></div>
+      <div class="invite-dots" id="inviteDots" aria-hidden="true"></div>
+      <div class="invite-progress" id="inviteProgress" role="progressbar" aria-label="تقدم الدعوات" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><span id="inviteProgressBar"></span></div>
+      <div class="invite-link-row">
+        <input id="inviteLink" type="text" readonly aria-label="رابط الدعوة الشخصي">
+        <button type="button" id="inviteCopy">نسخ</button>
       </div>
-      <p class="memory-note" id="inviteServerNote"></p>
+      <button type="button" id="inviteShare">مشاركة الدعوة</button>
+      <p class="invite-feedback" id="inviteFeedback" aria-live="polite"></p>
     </div>
   </details>
 
@@ -152,11 +152,13 @@
 <div id="inviteGate" hidden role="dialog" aria-modal="true" aria-labelledby="inviteGateTitle">
   <div class="invite-gate-card">
     <div class="hero-logo" aria-hidden="true"><svg class="astra-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle class="logo-ring" cx="50" cy="50" r="46"/><g class="logo-body"><path class="logo-blob" fill="url(#astraGrad)" d="M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z"/><ellipse class="logo-shine" cx="33" cy="31" rx="10" ry="5.5" transform="rotate(-28 34 33)"/><path class="logo-spark" d="M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z"/><circle class="logo-cheek" cx="30" cy="65" r="4.6"/><circle class="logo-cheek" cx="70" cy="65" r="4.6"/><g class="logo-face"><circle class="logo-eye" cx="40" cy="56" r="3.5"/><circle class="logo-eye" cx="60" cy="56" r="3.5"/><path class="logo-mouth" d="M43 66 Q50 71.5 57 66"/></g></g></svg></div>
-    <h1 id="inviteGateTitle">Astra بالدعوة</h1>
-    <p>الدخول بدعوة. بعد التسجيل ليك رابطك و<strong>10 دعوات</strong>.</p>
+    <h1 id="inviteGateTitle">Astra</h1>
     <p class="invite-gate-note" id="gateInviteNote"></p>
-    <label id="gateCodeWrap">رابط أو كود الدعوة<input id="gateCode" type="text" dir="ltr"></label>
-    <button type="button" id="gateEnter">ادخل</button>
+    <form id="gateForm">
+      <label id="gateCodeWrap"><span class="sr-only">رابط أو كود الدعوة</span><input id="gateCode" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="رابط أو كود الدعوة"></label>
+      <button type="submit" id="gateEnter">ادخل</button>
+    </form>
+    <p class="invite-gate-sub">ليك 10 دعوات بعد الدخول</p>
     <p class="invite-gate-error" id="gateError" aria-live="polite"></p>
   </div>
 </div>
