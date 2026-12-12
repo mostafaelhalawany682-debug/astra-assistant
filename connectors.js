@@ -148,6 +148,45 @@
     return { live: "غير مربوط", setup: "يحتاج إعداد", inchat: "داخل المحادثة", soon: "قريباً" }[c.status] || "غير مربوط";
   }
 
+  // حالة توكن جوجل: الصلاحية والانتهاء جزء من «مربوط»، مش مجرد وجود توكن.
+  function googleTokenState(resp, requestedScope, now) {
+    resp = resp || {};
+    var expiresIn = Number(resp.expires_in) || 3600;
+    return {
+      token: resp.access_token || "",
+      scope: resp.scope || requestedScope || "",
+      expiresAt: (now || Date.now()) + Math.max(0, expiresIn) * 1000
+    };
+  }
+  function googleTokenValid(state, now, skewMs) {
+    return Boolean(state && state.token && state.expiresAt &&
+      state.expiresAt > (now || Date.now()) + (skewMs == null ? 60000 : skewMs));
+  }
+  function verifyGoogleToken(state, expectedScope, fetchFn, clientId) {
+    if (!googleTokenValid(state, Date.now(), 0))
+      return Promise.reject(new Error("انتهى ربط جوجل؛ اربط من جديد"));
+    var body = new URLSearchParams({ access_token: state.token });
+    return fetchFn("https://oauth2.googleapis.com/tokeninfo", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString()
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error("جوجل لم يؤكد الربط");
+        var scopes = String(data.scope || "").split(/\s+/).filter(Boolean);
+        if (expectedScope && scopes.indexOf(expectedScope) < 0)
+          throw new Error("صلاحية جوجل المطلوبة غير ممنوحة");
+        if (clientId && data.aud && data.aud !== clientId &&
+            data.azp !== clientId)
+          throw new Error("توكن جوجل لا يخص Astra");
+        var expiresIn = Number(data.expires_in);
+        if (expiresIn > 0) state.expiresAt = Date.now() + expiresIn * 1000;
+        state.scope = data.scope || state.scope;
+        return state;
+      });
+    });
+  }
+
   // موافقة مربوطة ببصمة الحمولة نفسها (نفس نمط الإيميل وGitHub).
   function fingerprint(value) {
     var s = typeof value === "string" ? value : JSON.stringify(value || {});
@@ -305,6 +344,17 @@
           (p[0] === 192 && p[1] === 168) || (p[0] === 169 && p[1] === 254)) return false;
     }
     return host.indexOf(".") > 0;
+  }
+  function webhookService(url) {
+    if (!validWebhookUrl(url)) return "";
+    var host = new URL(String(url).trim()).hostname.toLowerCase();
+    if (host === "hooks.slack.com") return "slack";
+    if (host === "discord.com" || host === "discordapp.com") return "discord";
+    return "webhook";
+  }
+  function webhookMatchesService(service, url) {
+    return service === "webhook" ? validWebhookUrl(url)
+      : webhookService(url) === service;
   }
   function webhookPayload(url, text) {
     var host = "";
@@ -487,6 +537,14 @@
       }
     },
     youtube: {
+      connect: function (cred, fetchFn) {
+        return jsonRequest(fetchFn,
+          "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+          { headers: bearer(cred.token) }).then(function (d) {
+            var ch = d.items && d.items[0];
+            return { account: ch && ch.snippet ? ch.snippet.title : "YouTube" };
+          });
+      },
       read: function (cred, input, fetchFn) {
         return jsonRequest(fetchFn,
           "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
@@ -546,6 +604,11 @@
       }
     },
     tasks: {
+      connect: function (cred, fetchFn) {
+        return jsonRequest(fetchFn, "https://tasks.googleapis.com/tasks/v1/users/@me/lists",
+          { headers: bearer(cred.token) })
+          .then(function () { return { account: "Google Tasks" }; });
+      },
       read: function (cred, input, fetchFn) {
         return jsonRequest(fetchFn, "https://tasks.googleapis.com/tasks/v1/users/@me/lists",
           { headers: bearer(cred.token) }).then(function (d) {
@@ -571,6 +634,9 @@
     TelegramClient: TelegramClient, WebhookClient: WebhookClient,
     validTelegramToken: validTelegramToken, validChatId: validChatId,
     validWebhookUrl: validWebhookUrl, webhookPayload: webhookPayload,
+    webhookService: webhookService, webhookMatchesService: webhookMatchesService,
+    googleTokenState: googleTokenState, googleTokenValid: googleTokenValid,
+    verifyGoogleToken: verifyGoogleToken,
     normalizeSearch: normalizeSearch, filterConnectors: filterConnectors,
     connectorAction: connectorAction, connectorActionLabel: connectorActionLabel,
     connectorStatusLabel: connectorStatusLabel, figmaFileKey: figmaFileKey,
@@ -595,7 +661,7 @@
     var live = 0;
     ids.forEach(function (id) {
       var el = $(id);
-      if (el && el.textContent && el.textContent.indexOf("غير مربوط") < 0) live++;
+      if (el && el.textContent && /^(مربوط|جاهز)/.test(el.textContent.trim())) live++;
     });
     Object.keys(programState).forEach(function (id) {
       if (programState[id] && programState[id].connected) live++;
@@ -661,46 +727,130 @@
   }
 
   // ربط جوجل بصلاحية واحدة لكل موصل (أقل صلاحية لازمة، بإذن صاحبه).
-  function googleConnect(scope, onToken, noteId) {
+  // لا يعلن «مربوط» إلا بعد tokeninfo، ويجدد صامتاً قبل الانتهاء؛ لو فشل
+  // التجديد تظهر حالة إعادة ربط بدل حالة مربوطة كاذبة.
+  var googleClearers = [];
+  function clearGoogleStates() {
+    googleClearers.forEach(function (clear) { try { clear(); } catch (e) {} });
+    Object.keys(programState).forEach(function (id) {
+      var c = connector(id);
+      if (c && c.mode === "google" && programState[id]) {
+        if (programState[id].timer) clearTimeout(programState[id].timer);
+        delete programState[id];
+      }
+    });
+    syncConnectorRows();
+    updateSummary();
+  }
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("astra-google-revoked", clearGoogleStates);
+  }
+  function googleConnect(scope, onState, noteId, options) {
+    options = options || {};
+    function fail(message) {
+      if (options.onError) options.onError(new Error(message));
+      else note(noteId, message);
+    }
     var id = clientId();
-    if (!id) { note(noteId, "الربط لسه في الإعداد من صاحب المشروع."); return; }
+    if (!id) { fail("الربط لسه في الإعداد من صاحب المشروع."); return; }
     if (!global.google || !global.google.accounts || !global.google.accounts.oauth2) {
-      note(noteId, "خدمة جوجل لسه بتحمّل؛ جرّب تاني."); return;
+      fail("خدمة جوجل لسه بتحمّل؛ جرّب تاني."); return;
     }
     var tc = global.google.accounts.oauth2.initTokenClient({
       client_id: id, scope: scope,
       callback: function (resp) {
-        if (resp && resp.access_token) onToken(resp.access_token);
-        else note(noteId, "الربط ما كملش.");
+        if (!resp || resp.error || !resp.access_token) {
+          fail("الربط ما كملش."); return;
+        }
+        var state = googleTokenState(resp, scope);
+        verifyGoogleToken(state, scope, fetch.bind(global), id)
+          .then(function () { onState(state); })
+          .catch(function (e) { fail(e.message || "الربط ما كملش."); });
       },
-      error_callback: function () { note(noteId, "الربط ما كملش."); }
+      error_callback: function () { fail("الربط ما كملش."); }
     });
-    tc.requestAccessToken({ prompt: "consent" });
+    tc.requestAccessToken({ prompt: options.prompt || "consent" });
+  }
+  function scheduleGoogleRenewal(scope, getState, setState, onExpired) {
+    var state = getState();
+    if (!state) return null;
+    var delay = Math.max(1000, state.expiresAt - Date.now() - 90000);
+    return setTimeout(function () {
+      googleConnect(scope, function (next) {
+        setState(next);
+      }, "", {
+        prompt: "",
+        onError: function () { onExpired(); }
+      });
+    }, Math.min(delay, 2147483647));
   }
   function googleDisconnect(token, done) {
     if (token && global.google && global.google.accounts && global.google.accounts.oauth2)
       global.google.accounts.oauth2.revoke(token, function () {});
+    clearGoogleStates();
+    if (typeof global.dispatchEvent === "function" &&
+        typeof CustomEvent !== "undefined") {
+      global.dispatchEvent(new CustomEvent("astra-google-revoked"));
+    }
     done();
   }
 
   function bindCalendar() {
     if (!$("calendarConnectBtn")) return;
-    var token = "";
-    var client = new CalendarClient({ getToken: function () { return token; } });
+    var googleState = null;
+    var renewTimer = null;
+    var needsReconnect = false;
+    var client = new CalendarClient({
+      getToken: function () {
+        return googleTokenValid(googleState) ? googleState.token : "";
+      }
+    });
     function render() {
-      $("calendarConnStatus").textContent = token ? "مربوط" : "غير مربوط";
-      $("calendarConnectBtn").hidden = !!token;
-      $("calendarBox").hidden = !token;
-      $("calendarDisconnectBtn").hidden = !token;
+      var connected = googleTokenValid(googleState);
+      $("calendarConnStatus").textContent = connected ? "مربوط"
+        : needsReconnect ? "يحتاج إعادة ربط" : "غير مربوط";
+      $("calendarConnectBtn").hidden = connected;
+      $("calendarConnectBtn").textContent = needsReconnect
+        ? "أعد ربط التقويم بجوجل" : "اربط التقويم بجوجل";
+      $("calendarBox").hidden = !connected;
+      $("calendarDisconnectBtn").hidden = !connected;
       updateSummary();
     }
+    function setState(state) {
+      googleState = state;
+      needsReconnect = false;
+      if (renewTimer) clearTimeout(renewTimer);
+      renewTimer = scheduleGoogleRenewal(CALENDAR_SCOPE,
+        function () { return googleState; }, setState, expire);
+      render();
+    }
+    function expire() {
+      googleState = null;
+      needsReconnect = true;
+      render();
+      note("calendarNote", "انتهى ربط التقويم؛ أعد الربط.");
+    }
+    googleClearers.push(function () {
+      if (renewTimer) clearTimeout(renewTimer);
+      googleState = null; needsReconnect = false; render();
+    });
     $("calendarConnectBtn").onclick = function () {
-      googleConnect(CALENDAR_SCOPE, function (t) {
-        token = t; render(); note("calendarNote", "اتربط ✓ تقدر تشوف أحداثك وتضيف بموافقتك.");
+      note("calendarNote", "بنفتح جوجل…");
+      googleConnect(CALENDAR_SCOPE, function (state) {
+        var probe = new CalendarClient({ getToken: function () { return state.token; } });
+        probe.listUpcoming(1).then(function () {
+          setState(state);
+          note("calendarNote", "اتربط ✓ تقدر تشوف أحداثك وتضيف بموافقتك.");
+        }).catch(function (e) {
+          note("calendarNote", "الربط ما كملش: " + e.message);
+        });
       }, "calendarNote");
     };
     $("calendarDisconnectBtn").onclick = function () {
-      googleDisconnect(token, function () { token = ""; render(); note("calendarNote", "اتفصل ✓"); });
+      var token = googleState && googleState.token;
+      googleDisconnect(token, function () {
+        note("calendarNote", "اتفصل ✓ فصل جوجل قد يفصل باقي خدمات جوجل.");
+      });
     };
     $("calendarListBtn").onclick = function () {
       note("calendarNote", "بنقرأ…");
@@ -740,23 +890,60 @@
 
   function bindDrive() {
     if (!$("driveConnectBtn")) return;
-    var token = "";
-    var client = new DriveClient({ getToken: function () { return token; } });
+    var googleState = null;
+    var renewTimer = null;
+    var needsReconnect = false;
+    var client = new DriveClient({
+      getToken: function () {
+        return googleTokenValid(googleState) ? googleState.token : "";
+      }
+    });
     function render() {
-      $("driveConnStatus").textContent = token ? "مربوط" : "غير مربوط";
-      $("driveConnectBtn").hidden = !!token;
-      $("driveBox").hidden = !token;
-      $("driveDisconnectBtn").hidden = !token;
+      var connected = googleTokenValid(googleState);
+      $("driveConnStatus").textContent = connected ? "مربوط"
+        : needsReconnect ? "يحتاج إعادة ربط" : "غير مربوط";
+      $("driveConnectBtn").hidden = connected;
+      $("driveConnectBtn").textContent = needsReconnect
+        ? "أعد ربط Drive بجوجل" : "اربط Drive بجوجل";
+      $("driveBox").hidden = !connected;
+      $("driveDisconnectBtn").hidden = !connected;
       updateSummary();
     }
+    function setState(state) {
+      googleState = state;
+      needsReconnect = false;
+      if (renewTimer) clearTimeout(renewTimer);
+      renewTimer = scheduleGoogleRenewal(DRIVE_SCOPE,
+        function () { return googleState; }, setState, expire);
+      render();
+    }
+    function expire() {
+      googleState = null;
+      needsReconnect = true;
+      render();
+      note("driveNote", "انتهى ربط Drive؛ أعد الربط.");
+    }
+    googleClearers.push(function () {
+      if (renewTimer) clearTimeout(renewTimer);
+      googleState = null; needsReconnect = false; render();
+    });
     $("driveConnectBtn").onclick = function () {
-      googleConnect(DRIVE_SCOPE, function (t) {
-        token = t; render();
-        note("driveNote", "اتربط ✓ Astra يوصل لملفاته هو بس في Drive.");
+      note("driveNote", "بنفتح جوجل…");
+      googleConnect(DRIVE_SCOPE, function (state) {
+        var probe = new DriveClient({ getToken: function () { return state.token; } });
+        probe.listFiles(1).then(function () {
+          setState(state);
+          note("driveNote", "اتربط ✓ Astra يوصل لملفاته هو بس في Drive.");
+        }).catch(function (e) {
+          note("driveNote", "الربط ما كملش: " + e.message);
+        });
       }, "driveNote");
     };
     $("driveDisconnectBtn").onclick = function () {
-      googleDisconnect(token, function () { token = ""; render(); note("driveNote", "اتفصل ✓"); });
+      var token = googleState && googleState.token;
+      googleDisconnect(token, function () {
+        note("driveNote", "اتفصل ✓ فصل جوجل قد يفصل باقي خدمات جوجل.");
+      });
     };
     $("driveListBtn").onclick = function () {
       note("driveNote", "بنقرأ…");
@@ -835,17 +1022,22 @@
     render("");
   }
 
+  var webhookIntendedService = "webhook";
   function bindWebhook() {
     if (!$("webhookReviewBtn")) return;
     var client = new WebhookClient({});
     function render() {
-      var ok = validWebhookUrl(($("webhookUrl").value || "").trim());
-      $("webhookConnStatus").textContent = ok ? "جاهز" : "غير مربوط";
+      var url = ($("webhookUrl").value || "").trim();
+      var service = webhookService(url);
+      $("webhookConnStatus").textContent = service
+        ? "جاهز" + (service === "webhook" ? "" : " " + connector(service).name)
+        : "غير مربوط";
       updateSummary();
     }
     $("webhookUrl").addEventListener("input", render);
     $("webhookClearBtn").onclick = function () {
-      $("webhookUrl").value = ""; render(); note("webhookNote", "اتمسح الرابط من الصفحة.");
+      $("webhookUrl").value = ""; webhookIntendedService = "webhook";
+      render(); note("webhookNote", "اتمسح الرابط من الصفحة.");
     };
     approvalFlow({
       toolId: "webhook.send", noteId: "webhookNote",
@@ -857,6 +1049,9 @@
         var url = ($("webhookUrl").value || "").trim();
         var text = $("webhookText").value || "";
         if (!validWebhookUrl(url)) throw new Error("الصق رابط ويب هوك https صحيح.");
+        if (!webhookMatchesService(webhookIntendedService, url))
+          throw new Error("الرابط ده مش رابط " +
+            connector(webhookIntendedService).name + ".");
         if (!text.trim()) throw new Error("اكتب الرسالة الأول.");
         return { url: url, text: text };
       },
@@ -877,8 +1072,10 @@
   // ---------- كتالوج البرامج والضغط المباشر للربط ----------
   var EXISTING_IDS = { gmail: 1, github: 1, calendar: 1, drive: 1,
     telegram: 1, webhook: 1, whatsapp: 1, meta: 1 };
-  var programState = {}; // أسرار البرامج في ذاكرة الصفحة فقط
+  var programState = {}; // توكنات شخصية في ذاكرة الصفحة؛ OAuth الخادمي بلا توكن هنا
   var selectedProgramId = "";
+  var serverOAuthConfigured = {};
+  var SERVER_OAUTH_IDS = { notion: 1, figma: 1, dropbox: 1, todoist: 1 };
   var PROGRAM_ACTIONS = {
     notion: { credentials: [{ id: "token", label: "توكن Notion", type: "password" }],
       readLabel: "ابحث في Notion", readFields: [{ id: "query", label: "كلمة البحث" }],
@@ -926,12 +1123,58 @@
   }
   function isExistingConnected(id) {
     var el = $(id + "ConnStatus");
-    return !!(el && el.textContent && el.textContent.indexOf("غير مربوط") < 0 &&
-      el.textContent.indexOf("قريباً") < 0);
+    return !!(el && el.textContent && /^(مربوط|جاهز)/.test(el.textContent.trim()));
   }
   function isProgramConnected(c) {
-    if (c.id === "slack" || c.id === "discord") return isExistingConnected("webhook");
-    return !!(programState[c.id] && programState[c.id].connected);
+    if (c.id === "slack" || c.id === "discord") {
+      var input = $("webhookUrl");
+      return Boolean(input && webhookMatchesService(c.id, input.value || ""));
+    }
+    var state = programState[c.id];
+    if (!state || !state.connected) return false;
+    if (c.mode === "google") return googleTokenValid(state.googleState);
+    return true;
+  }
+  function serverApi(path, init) {
+    if (!global.AstraAuth || !global.AstraAuth.apiRequest)
+      return Promise.reject(new Error("سجّل دخولك في Astra الأول."));
+    return global.AstraAuth.apiRequest(path, init);
+  }
+  function loadServerConnections() {
+    if (!global.AstraAuth || !global.AstraAuth.apiRequest)
+      return Promise.resolve();
+    return serverApi("/api/connections", { method: "GET" }).then(function (data) {
+      serverOAuthConfigured = data.configured || {};
+      (data.connections || []).forEach(function (row) {
+        if (!SERVER_OAUTH_IDS[row.provider]) return;
+        if (programState[row.provider] && programState[row.provider].credentials)
+          return;
+        programState[row.provider] = {
+          connected: !row.needsReconnect,
+          needsReconnect: Boolean(row.needsReconnect),
+          server: true,
+          account: row.account || connector(row.provider).name
+        };
+      });
+      syncConnectorRows();
+      updateSummary();
+      if (selectedProgramId && !$("programPanel").hidden) {
+        var selected = connector(selectedProgramId);
+        if (selected) renderProgramPanel(selected);
+      }
+    }).catch(function () {});
+  }
+  function startServerOAuth(c) {
+    note("programNote", "بنفتح " + c.name + "…");
+    global.AstraAuth.getSession().then(function (session) {
+      if (!session) throw new Error("سجّل دخولك في Astra الأول، وبعدها اربط " + c.name + ".");
+      return serverApi("/api/oauth/" + c.id, { method: "POST", body: "{}" });
+    }).then(function (data) {
+      if (!data.authorizeUrl) throw new Error("تعذر بدء الربط.");
+      global.location.assign(data.authorizeUrl);
+    }).catch(function (e) {
+      note("programNote", e.message || "تعذر بدء الربط.");
+    });
   }
   function syncConnectorRows() {
     document.querySelectorAll("[data-connector-card]").forEach(function (card) {
@@ -944,7 +1187,9 @@
       if (!EXISTING_IDS[id]) {
         var status = card.querySelector(".connect-status");
         if (status) status.textContent = connected && programState[id] && programState[id].account
-          ? "مربوط " + programState[id].account : connectorStatusLabel(c, connected);
+          ? "مربوط " + programState[id].account
+          : programState[id] && programState[id].needsReconnect
+            ? "يحتاج إعادة ربط" : connectorStatusLabel(c, connected);
       }
       card.classList.toggle("is-connected", connected);
     });
@@ -968,7 +1213,8 @@
     panel.tabIndex = -1;
     panel.focus({ preventScroll: true });
   }
-  function openExistingConnector(id) {
+  function openExistingConnector(id, intendedService) {
+    if (id === "webhook") webhookIntendedService = intendedService || "webhook";
     var card = document.querySelector('[data-connector-card="' + id + '"]');
     var row = document.querySelector('[data-connector-open="' + id + '"]');
     var panel = $(id + "Panel");
@@ -1041,7 +1287,10 @@
     head.appendChild(makeEl("span", "connect-icon", c.icon));
     var title = makeEl("div", "connect-main");
     title.appendChild(makeEl("strong", "", c.name));
-    title.appendChild(makeEl("small", "connect-status", connectorStatusLabel(c, connected)));
+    var stateForStatus = programState[c.id] || {};
+    title.appendChild(makeEl("small", "connect-status",
+      !connected && stateForStatus.needsReconnect ? "يحتاج إعادة ربط"
+        : connectorStatusLabel(c, connected)));
     head.appendChild(title);
     panel.appendChild(head);
     panel.appendChild(makeEl("p", "program-desc", c.description));
@@ -1078,16 +1327,31 @@
     var state = programState[c.id] || {};
     if (!connected) {
       if (c.mode === "google") {
-        var googleBtn = makeEl("button", "", "اربط " + c.name + " بجوجل");
+        var googleBtn = makeEl("button", "",
+          (state.needsReconnect ? "أعد ربط " : "اربط ") + c.name + " بجوجل");
         googleBtn.type = "button";
         googleBtn.id = "programConnectBtn";
         googleBtn.onclick = function () { startGoogleProgram(c); };
         panel.appendChild(googleBtn);
       } else {
+        if (SERVER_OAUTH_IDS[c.id] && serverOAuthConfigured[c.id]) {
+          var oauthBtn = makeEl("button", "",
+            (state.needsReconnect ? "أعد ربط " : "اربط ") + c.name + " رسمياً");
+          oauthBtn.type = "button";
+          oauthBtn.id = "programOAuthBtn";
+          oauthBtn.onclick = function () { startServerOAuth(c); };
+          panel.appendChild(oauthBtn);
+          panel.appendChild(makeEl("p", "program-desc",
+            "الربط الرسمي يفضل شغال بعد قفل الصفحة، والتوكن مشفر على الخادم ومش بيظهر هنا."));
+        } else if (SERVER_OAUTH_IDS[c.id]) {
+          panel.appendChild(makeEl("p", "program-desc",
+            "الربط الرسمي لسه في إعداد صاحب المشروع؛ التوكن الشخصي شغال دلوقتي."));
+        }
         (action.credentials || []).forEach(function (field) {
           panel.appendChild(fieldControl("programCred-", field));
         });
-        var tokenBtn = makeEl("button", "", "اربط " + c.name);
+        var tokenBtn = makeEl("button", "",
+          serverOAuthConfigured[c.id] ? "اربط بتوكن شخصي" : "اربط " + c.name);
         tokenBtn.type = "button";
         tokenBtn.id = "programConnectBtn";
         tokenBtn.onclick = function () { connectTokenProgram(c); };
@@ -1099,7 +1363,8 @@
     }
 
     var account = makeEl("p", "program-desc",
-      "مربوط" + (state.account ? ": " + state.account : "") + " ✓");
+      "مربوط" + (state.account ? ": " + state.account : "") + " ✓" +
+      (state.server ? " — ربط رسمي محفوظ مشفراً" : ""));
     panel.appendChild(account);
     var disconnect = makeEl("button", "", "افصل " + c.name);
     disconnect.type = "button";
@@ -1116,7 +1381,13 @@
       try { requireFields(input, action.readFields || []); }
       catch (e) { note("programNote", e.message); return; }
       note("programNote", "بنقرأ…");
-      ProgramClients[c.id].read(state.credentials, input, fetch.bind(global))
+      var readPromise = state.server
+        ? serverApi("/api/connections", {
+            method: "POST",
+            body: JSON.stringify({ action: "read", provider: c.id, input: input })
+          }).then(function (data) { return data.text || ""; })
+        : ProgramClients[c.id].read(state.credentials, input, fetch.bind(global));
+      readPromise
         .then(function (text) {
           $("programResult").textContent = text;
           $("programResult").hidden = false;
@@ -1155,7 +1426,72 @@
     }
     panel.appendChild(noteEl);
 
-    if (action.writeLabel && c.writeTool) {
+    if (action.writeLabel && c.writeTool && state.server) {
+      var reviewedServer = null;
+      (action.writeFields || []).forEach(function (field) {
+        var input = $("programWrite-" + field.id);
+        if (input) input.addEventListener("input", function () {
+          if (reviewedServer) {
+            reviewedServer = null;
+            $("programReview").hidden = true;
+            note("programNote", "اتعدل الطلب؛ راجعه ووافق من جديد.");
+          }
+        });
+      });
+      $("programReviewBtn").onclick = function () {
+        var payload = fieldValues("programWrite-", action.writeFields || []);
+        try { requireFields(payload, action.writeFields || []); }
+        catch (e) { note("programNote", e.message); return; }
+        note("programNote", "بنجهز المراجعة…");
+        serverApi("/api/connections", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "prepare_write", provider: c.id, payload: payload
+          })
+        }).then(function (data) {
+          reviewedServer = { payload: payload, fingerprint: data.fingerprint };
+          $("programReviewText").textContent = data.summary + "\n\n" +
+            (action.writeFields || []).map(function (field) {
+              return field.label + ": " + payload[field.id];
+            }).join("\n");
+          $("programReview").hidden = false;
+          note("programNote", "راجع ووافق، ومفيش تنفيذ قبل موافقتك.");
+        }).catch(function (e) {
+          note("programNote", "التجهيز ما كملش: " + e.message);
+        });
+      };
+      $("programCancelBtn").onclick = function () {
+        reviewedServer = null;
+        $("programReview").hidden = true;
+        note("programNote", "اتلغى، ومفيش حاجة اتنفذت.");
+      };
+      $("programApproveBtn").onclick = function () {
+        if (!reviewedServer) { note("programNote", "راجع الأول."); return; }
+        var current = fieldValues("programWrite-", action.writeFields || []);
+        if (JSON.stringify(current) !== JSON.stringify(reviewedServer.payload)) {
+          reviewedServer = null;
+          $("programReview").hidden = true;
+          note("programNote", "اتعدل الطلب؛ راجعه ووافق من جديد.");
+          return;
+        }
+        var reviewed = reviewedServer;
+        reviewedServer = null;
+        $("programReview").hidden = true;
+        note("programNote", "بنفّذ…");
+        serverApi("/api/connections", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "execute_write", provider: c.id,
+            payload: reviewed.payload, fingerprint: reviewed.fingerprint
+          })
+        }).then(function (data) {
+          note("programNote", "تم ✓ " + (data.text || ""));
+          updateSummary();
+        }).catch(function (e) {
+          note("programNote", "التنفيذ ما كملش: " + e.message);
+        });
+      };
+    } else if (action.writeLabel && c.writeTool) {
       approvalFlow({
         toolId: c.writeTool, noteId: "programNote",
         reviewBtnId: "programReviewBtn", approveBtnId: "programApproveBtn",
@@ -1180,14 +1516,48 @@
       });
     }
   }
+  function setGoogleProgramState(c, state, account) {
+    var previous = programState[c.id] || {};
+    if (previous.timer) clearTimeout(previous.timer);
+    programState[c.id] = {
+      connected: true, needsReconnect: false,
+      account: account || previous.account || "حساب جوجل",
+      credentials: { token: state.token },
+      googleState: state,
+      timer: null
+    };
+    programState[c.id].timer = scheduleGoogleRenewal(c.scopeUrl,
+      function () {
+        return programState[c.id] && programState[c.id].googleState;
+      },
+      function (next) { setGoogleProgramState(c, next); },
+      function () {
+        programState[c.id] = {
+          connected: false, needsReconnect: true,
+          account: previous.account || "حساب جوجل"
+        };
+        if (selectedProgramId === c.id) renderProgramPanel(c);
+        syncConnectorRows();
+        updateSummary();
+        note("programNote", "انتهى ربط " + c.name + "؛ أعد الربط.");
+      });
+  }
   function startGoogleProgram(c) {
-    googleConnect(c.scopeUrl, function (token) {
-      programState[c.id] = { connected: true, account: "حساب جوجل",
-        credentials: { token: token } };
-      renderProgramPanel(c);
-      syncConnectorRows();
-      updateSummary();
-      note("programNote", "اتربط ✓");
+    note("programNote", "بنفتح جوجل…");
+    googleConnect(c.scopeUrl, function (state) {
+      var client = ProgramClients[c.id];
+      var probe = client && client.connect
+        ? client.connect({ token: state.token }, fetch.bind(global))
+        : Promise.resolve({ account: "حساب جوجل" });
+      probe.then(function (res) {
+        setGoogleProgramState(c, state, res.account || "حساب جوجل");
+        renderProgramPanel(c);
+        syncConnectorRows();
+        updateSummary();
+        note("programNote", "اتربط ✓");
+      }).catch(function (e) {
+        note("programNote", "الربط ما كملش: " + e.message);
+      });
     }, "programNote");
   }
   function connectTokenProgram(c) {
@@ -1210,20 +1580,35 @@
   }
   function disconnectProgram(c) {
     var state = programState[c.id] || {};
-    function done() {
+    function done(message) {
+      if (state.timer) clearTimeout(state.timer);
       delete programState[c.id];
       renderProgramPanel(c);
       syncConnectorRows();
       updateSummary();
-      note("programNote", "اتفصل ✓");
+      note("programNote", message || "اتفصل ✓");
     }
-    if (c.mode === "google" && state.credentials && state.credentials.token)
-      googleDisconnect(state.credentials.token, done);
-    else done();
+    if (state.server) {
+      note("programNote", "بنفصل…");
+      serverApi("/api/connections", {
+        method: "POST",
+        body: JSON.stringify({ action: "disconnect", provider: c.id })
+      }).then(function (data) {
+        done(data.revoked
+          ? "اتفصل واتلغى عند " + c.name + " ✓"
+          : "اتفصل من Astra ✓ ولو عاوز إلغاء كامل شيل Astra من إعدادات " + c.name + ".");
+      }).catch(function (e) {
+        note("programNote", "الفصل ما كملش: " + e.message);
+      });
+    } else if (c.mode === "google" && state.credentials && state.credentials.token) {
+      googleDisconnect(state.credentials.token, function () {
+        done("اتفصل ✓ فصل جوجل قد يفصل باقي خدمات جوجل.");
+      });
+    } else done();
   }
   function openProgram(c, card, row) {
     if (c.id === "slack" || c.id === "discord") {
-      openExistingConnector("webhook");
+      openExistingConnector("webhook", c.id);
       note("webhookNote", "الصق رابط ويب هوك " + c.name + " هنا، وبعدها راجع ووافق على الرسالة.");
       return;
     }
@@ -1252,6 +1637,10 @@
     if (c.status === "inchat") { focusPanel(panel); return; }
     if (!isProgramConnected(c)) {
       if (c.mode === "google") { startGoogleProgram(c); return; }
+      if (SERVER_OAUTH_IDS[c.id] && serverOAuthConfigured[c.id]) {
+        focusPanel(panel);
+        return;
+      }
       var first = panel.querySelector("input, textarea");
       if (first) { first.focus(); return; }
     }
@@ -1338,10 +1727,44 @@
     syncConnectorRows();
   }
 
+  function handleOAuthReturn() {
+    var params;
+    try { params = new URLSearchParams(global.location.search); }
+    catch (e) { return; }
+    var connected = params.get("connected");
+    var failed = params.get("connect_error");
+    if (!connected && !failed) return;
+    var id = connected || failed;
+    var c = connector(id);
+    params.delete("connected");
+    params.delete("connect_error");
+    var clean = global.location.pathname +
+      (params.toString() ? "?" + params.toString() : "") + global.location.hash;
+    if (global.history && global.history.replaceState)
+      global.history.replaceState(null, "", clean);
+    var drawer = $("drawer"), scrim = $("scrim"), section = $("connectorsSection");
+    if (drawer) { drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); }
+    if (scrim) scrim.classList.add("show");
+    if (section) section.open = true;
+    loadServerConnections().then(function () {
+      if (!c) return;
+      var card = document.querySelector('[data-connector-card="' + id + '"]');
+      var row = document.querySelector('[data-connector-open="' + id + '"]');
+      if (card && row && !EXISTING_IDS[id]) openProgram(c, card, row);
+      else if (EXISTING_IDS[id]) openExistingConnector(id);
+      setTimeout(function () {
+        note(id === "github" ? "githubNote" : "programNote", connected
+          ? "اتربط " + c.name + " رسمياً ✓"
+          : "ربط " + c.name + " ما كملش؛ جرّب من جديد.");
+      }, 80);
+    });
+  }
   function bind() {
     bindCalendar(); bindDrive(); bindTelegram(); bindWebhook();
     bindConnectorCatalog();
     updateSummary();
+    loadServerConnections();
+    handleOAuthReturn();
     // حالة الإيميل وGitHub تتغير من ملفاتهما؛ الملخص يلحقها.
     if (typeof MutationObserver !== "undefined") {
       ["gmailConnStatus", "githubConnStatus", "calendarConnStatus",

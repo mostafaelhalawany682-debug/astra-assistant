@@ -226,6 +226,9 @@
   if (typeof document === "undefined") return;
 
   var accessToken = null; // ذاكرة الصفحة فقط — لا يُحفظ أبداً
+  var accessTokenExpiresAt = 0;
+  var renewTimer = null;
+  var needsReconnect = false;
   var tokenClient = null;
   var connectedEmail = "";
   var messages = [];
@@ -248,11 +251,14 @@
     var refreshBtn = $("gmailRefreshBtn"), setupBox = $("gmailSetup");
     var hasId = !!clientId();
     if (setupBox) setupBox.hidden = hasId;
-    if (status) status.textContent = accessToken ? "مربوط" : "غير مربوط";
+    if (status) status.textContent = accessToken ? "مربوط"
+      : needsReconnect ? "يحتاج إعادة ربط" : "غير مربوط";
     if (connectBtn) {
       connectBtn.hidden = !!accessToken;
       connectBtn.disabled = !hasId;
-      connectBtn.textContent = hasId ? "اربط بجوجل" : "الربط لسه في الإعداد";
+      connectBtn.textContent = hasId
+        ? (needsReconnect ? "أعد ربط Gmail بجوجل" : "اربط بجوجل")
+        : "الربط لسه في الإعداد";
     }
     if (disconnectBtn) disconnectBtn.hidden = !accessToken;
     if (refreshBtn) refreshBtn.hidden = !accessToken;
@@ -271,46 +277,94 @@
     });
   }
 
-  function connect() {
+  function scheduleRenewal() {
+    if (renewTimer) clearTimeout(renewTimer);
+    if (!accessToken || !accessTokenExpiresAt) return;
+    var delay = Math.max(1000, accessTokenExpiresAt - Date.now() - 90000);
+    renewTimer = setTimeout(function () { connect(true); },
+      Math.min(delay, 2147483647));
+  }
+  function expire() {
+    accessToken = null;
+    accessTokenExpiresAt = 0;
+    needsReconnect = true;
+    messages = []; selected = null; reviewedDraft = null;
+    renderList(); renderDetail(); renderState();
+    setNote("انتهى ربط Gmail؛ أعد الربط.");
+  }
+  function connect(silent) {
     var id = clientId();
     if (!id) { renderState(); return; }
-    setNote("بنفتح جوجل…");
+    if (!silent) setNote("بنفتح جوجل…");
     waitForGoogle().then(function () {
       tokenClient = global.google.accounts.oauth2.initTokenClient({
         client_id: id,
         scope: GMAIL_SCOPES,
         callback: function (resp) {
           if (!resp || resp.error || !resp.access_token) {
-            setNote("الربط ما كملش. جرّب تاني.");
+            if (silent) expire();
+            else setNote("الربط ما كملش. جرّب تاني.");
+            return;
+          }
+          var scopes = String(resp.scope || "").split(/\s+/);
+          var required = GMAIL_SCOPES.split(/\s+/);
+          if (required.some(function (scope) { return scopes.indexOf(scope) < 0; })) {
+            if (silent) expire();
+            else setNote("صلاحيات Gmail المطلوبة غير ممنوحة.");
             return;
           }
           accessToken = resp.access_token;
+          accessTokenExpiresAt = Date.now() +
+            Math.max(0, Number(resp.expires_in) || 3600) * 1000;
+          needsReconnect = false;
+          scheduleRenewal();
           renderState();
           client.profile().then(function (p) {
             connectedEmail = p.emailAddress || "";
             setStatus("مربوط: " + connectedEmail);
           }).catch(function () { setStatus("مربوط ✓"); })
-            .then(loadLatest);
+            .then(function () { if (!silent) loadLatest(); });
         },
-        error_callback: function () { setNote("الربط ما كملش."); }
+        error_callback: function () {
+          if (silent) expire();
+          else setNote("الربط ما كملش.");
+        }
       });
-      tokenClient.requestAccessToken({ prompt: "consent" });
-    }).catch(function (e) { setNote(e.message); });
+      tokenClient.requestAccessToken({ prompt: silent ? "" : "consent" });
+    }).catch(function (e) {
+      if (silent) expire();
+      else setNote(e.message);
+    });
   }
 
   function disconnect() {
     var token = accessToken;
-    accessToken = null; connectedEmail = ""; messages = []; selected = null; reviewedDraft = null;
+    if (renewTimer) clearTimeout(renewTimer);
+    accessToken = null; accessTokenExpiresAt = 0; needsReconnect = false;
+    connectedEmail = ""; messages = []; selected = null; reviewedDraft = null;
     renderList(); renderDetail(); renderState();
-    setNote("اتفصل ✓");
+    setNote("اتفصل ✓ فصل جوجل قد يفصل باقي خدمات جوجل.");
     if (token && global.google && global.google.accounts && global.google.accounts.oauth2) {
       global.google.accounts.oauth2.revoke(token, function () {});
     }
+    if (typeof global.dispatchEvent === "function" &&
+        typeof CustomEvent !== "undefined") {
+      global.dispatchEvent(new CustomEvent("astra-google-revoked"));
+    }
+  }
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("astra-google-revoked", function () {
+      if (!accessToken) return;
+      if (renewTimer) clearTimeout(renewTimer);
+      accessToken = null; accessTokenExpiresAt = 0; needsReconnect = true;
+      messages = []; selected = null; reviewedDraft = null;
+      renderList(); renderDetail(); renderState();
+    });
   }
 
   function handleApiError(e) {
     if (e && (e.status === 401 || e.status === 403)) {
-      accessToken = null; renderState();
+      expire();
       setNote("الجلسة انتهت. اربط من جديد.");
     } else {
       setNote("حصلت مشكلة. جرّب تاني.");
@@ -461,7 +515,7 @@
 
   function init() {
     if (!$("gmailConnectBtn")) return;
-    $("gmailConnectBtn").onclick = connect;
+    $("gmailConnectBtn").onclick = function () { connect(false); };
     $("gmailDisconnectBtn").onclick = disconnect;
     $("gmailRefreshBtn").onclick = loadLatest;
     $("gmailPrepareBtn").onclick = prepareReply;

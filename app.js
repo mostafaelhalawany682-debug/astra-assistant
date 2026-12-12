@@ -689,6 +689,52 @@ function checkSchedules(){
 }
 setInterval(checkSchedules,20000);
 
+// كمبيوتر مجاني داخل المتصفح: مساحة ملفات خاصة (OPFS عند توفرها)
+// وتشغيل JavaScript معزول بلا شبكة. لا أزرار جديدة؛ أوامر صريحة في الشات.
+let astraWorkspace=null;
+function workspace(){
+  if(!window.AstraComputer)throw new Error("مساحة Astra غير متاحة في المتصفح ده.");
+  if(!astraWorkspace)astraWorkspace=window.AstraComputer.createWorkspace();
+  return astraWorkspace;
+}
+async function tryComputerCommand(text){
+  const t=String(text||"").trim();
+  if(!window.AstraComputer)return null;
+  let m;
+  if(/^(اعرض|شوف|list)\s+(ملفات\s+)?(مساحة Astra|workspace)$/i.test(t)){
+    const files=await workspace().list("");
+    return {toolId:"computer.workspace",title:"ملفات مساحة Astra",
+      result:files.length?files.map(f=>"• "+f.path+" ("+f.size+" بايت)").join("\n")
+        :"المساحة فاضية."};
+  }
+  m=t.match(/^احفظ في مساحة Astra:\s*([^\n]+)\n([\s\S]+)$/);
+  if(m){
+    const saved=await workspace().write(m[1].trim(),m[2]);
+    return {toolId:"computer.workspace",title:"اتحفظ في مساحة Astra",
+      result:"اتحفظ ✓ "+saved.path+" ("+saved.size+" بايت)"};
+  }
+  m=t.match(/^اقرأ ملف مساحة Astra:\s*(.+)$/);
+  if(m){
+    const content=await workspace().readText(m[1].trim());
+    return {toolId:"computer.workspace",title:m[1].trim(),result:content.slice(0,12000)};
+  }
+  m=t.match(/^احذف ملف مساحة Astra نهائياً:\s*(.+)$/);
+  if(m){
+    const removed=await workspace().remove(m[1].trim());
+    return {toolId:"computer.workspace",title:"حذف من مساحة Astra",
+      result:"اتحذف ✓ "+removed.path};
+  }
+  m=t.match(/(?:شغّل|شغل|run)[\s\S]*?```(?:js|javascript)?\n([\s\S]*?)```/i);
+  if(m){
+    const out=await window.AstraComputer.runJavaScript(m[1],{approved:true,timeoutMs:3000});
+    const logs=out.logs&&out.logs.length?"\n"+out.logs.join("\n"):"";
+    const value=typeof out.value==="string"?out.value:JSON.stringify(out.value,null,2);
+    return {toolId:"computer.run_js",title:"نتيجة الكود المعزول",
+      result:(value==null?"خلص من غير نتيجة.":value)+logs};
+  }
+  return null;
+}
+
 async function send(text,sentAttachments){
   const atts=sentAttachments||[];
   const displayText=text||"📎 مرفق";
@@ -707,6 +753,23 @@ async function send(text,sentAttachments){
   if(mediaAtts.length)content+="\n[مرفقات: "+mediaAtts.map(a=>a.name).join("، ")+"]";
   convo.messages.push({role:"user",content});save();
   const external=window.AstraAgent?AstraAgent.detectExternal(text):null;
+  if(!atts.length){
+    try{
+      const computerExec=await tryComputerCommand(text);
+      if(computerExec){
+        renderToolResult(computerExec);
+        convo.messages.push({role:"assistant",content:computerExec.result});save();
+        glowLogo();
+        if(voiceMode){setVoiceStatus("thinking");speak(computerExec.result,()=>{if(voiceMode)startListening(true);});}
+        return;
+      }
+    }catch(e){
+      const result="ما كملتش: "+(e.message||"خطأ غير معروف");
+      renderToolResult({toolId:"computer.workspace",title:"مساحة Astra",result});
+      convo.messages.push({role:"assistant",content:result});save();
+      return;
+    }
+  }
   const exec=!atts.length&&window.AstraAgent?AstraAgent.tryExecute(text):null;
   if(exec&&!external){
     if(exec.fileLast){

@@ -107,9 +107,11 @@
       <button class="connect-row" type="button" data-connector-open="github" aria-expanded="false" aria-controls="githubPanel"><span class="connect-icon" aria-hidden="true">GH</span><span class="connect-main"><strong>GitHub</strong><small class="connect-status" id="githubConnStatus">غير مربوط</small></span><span class="connect-action" data-connect-action>ربط</span><span class="connect-chevron" aria-hidden="true">‹</span></button>
       <div class="connect-panel" id="githubPanel" hidden>
       <div id="githubConnectBox">
+        <button type="button" id="githubOAuthBtn" hidden>اربط GitHub رسمياً</button>
+        <p class="memory-note" id="githubOAuthNote"></p>
         <label>توكن GitHub<input id="githubToken" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
         <a class="connect-official" href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">إنشاء توكن GitHub ↗</a>
-        <button type="button" id="githubConnectBtn">اربط GitHub</button>
+        <button type="button" id="githubConnectBtn">اربط بتوكن شخصي</button>
       </div>
       <div id="githubPushBox" hidden>
         <label>اسم المستودع<input id="githubRepo" type="text" dir="ltr" autocomplete="off" spellcheck="false"></label>
@@ -307,6 +309,7 @@
 <script src="gmail.js"></script>
 <script src="github.js"></script>
 <script src="connectors.js"></script>
+<script src="computer.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

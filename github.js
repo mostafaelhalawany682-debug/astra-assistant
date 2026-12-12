@@ -107,7 +107,9 @@
 
   // ---------- واجهة القائمة (متصفح فقط) ----------
   if (typeof document === "undefined") return;
-  var token = ""; // ذاكرة الصفحة فقط، لا حفظ أبداً
+  var token = ""; // توكن شخصي في ذاكرة الصفحة فقط، لا حفظ أبداً
+  var serverConnected = false; // OAuth رسمي: التوكن مشفر على الخادم
+  var oauthConfigured = false;
   var login = "";
   var reviewed = null; // {payload, approvalId}
   var client = new GitHubClient({ getToken: function () { return token; } });
@@ -115,12 +117,36 @@
 
   function $(id) { return document.getElementById(id); }
   function note(text) { var el = $("githubNote"); if (el) el.textContent = text || ""; }
+  function connected() { return Boolean(token || serverConnected); }
   function renderState() {
     var status = $("githubConnStatus");
-    if (status) status.textContent = token ? "مربوط @" + login : "غير مربوط";
-    if ($("githubConnectBox")) $("githubConnectBox").hidden = !!token;
-    if ($("githubPushBox")) $("githubPushBox").hidden = !token;
-    if ($("githubDisconnectBtn")) $("githubDisconnectBtn").hidden = !token;
+    if (status) status.textContent = connected() ? "مربوط " + login : "غير مربوط";
+    if ($("githubConnectBox")) $("githubConnectBox").hidden = connected();
+    if ($("githubPushBox")) $("githubPushBox").hidden = !connected();
+    if ($("githubDisconnectBtn")) $("githubDisconnectBtn").hidden = !connected();
+    if ($("githubOAuthBtn")) $("githubOAuthBtn").hidden = !oauthConfigured || connected();
+    if ($("githubOAuthNote")) $("githubOAuthNote").textContent = oauthConfigured
+      ? "الربط الرسمي يفضل شغال بعد قفل الصفحة، والتوكن مشفر على الخادم."
+      : "الربط الرسمي لسه في إعداد صاحب المشروع؛ التوكن الشخصي شغال دلوقتي.";
+  }
+  function serverApi(path, init) {
+    if (!global.AstraAuth || !global.AstraAuth.apiRequest)
+      return Promise.reject(new Error("سجّل دخولك في Astra الأول."));
+    return global.AstraAuth.apiRequest(path, init);
+  }
+  function loadServerState() {
+    if (!global.AstraAuth || !global.AstraAuth.apiRequest) return;
+    serverApi("/api/connections", { method: "GET" }).then(function (data) {
+      oauthConfigured = Boolean(data.configured && data.configured.github);
+      var row = (data.connections || []).filter(function (item) {
+        return item.provider === "github";
+      })[0];
+      if (row && !row.needsReconnect && !token) {
+        serverConnected = true;
+        login = row.account || "GitHub";
+      }
+      renderState();
+    }).catch(function () {});
   }
   function cancelReview() {
     reviewed = null;
@@ -138,16 +164,28 @@
   function bind() {
     if (!$("githubConnectBtn")) return;
     renderState();
+    loadServerState();
+    if ($("githubOAuthBtn")) $("githubOAuthBtn").onclick = function () {
+      note("بنفتح GitHub…");
+      global.AstraAuth.getSession().then(function (session) {
+        if (!session) throw new Error("سجّل دخولك في Astra الأول، وبعدها اربط GitHub.");
+        return serverApi("/api/oauth/github", { method: "POST", body: "{}" });
+      }).then(function (data) {
+        if (!data.authorizeUrl) throw new Error("تعذر بدء الربط.");
+        global.location.assign(data.authorizeUrl);
+      }).catch(function (e) { note(e.message || "تعذر بدء الربط."); });
+    };
     $("githubConnectBtn").onclick = function () {
       var value = ($("githubToken").value || "").trim();
       if (!value) { note("الصق التوكن الأول."); return; }
       token = value;
       note("بنربط…");
       client.profile().then(function (p) {
-        login = p.login || "";
+        serverConnected = false;
+        login = "@" + (p.login || "");
         $("githubToken").value = "";
-        if (engine) engine.logActivity("github_connected", { toolId: "github.connect", summary: "@" + login });
-        note("اتربط ✓ @" + login + " — التوكن في ذاكرة الصفحة بس وبيتمسح بقفلها.");
+        if (engine) engine.logActivity("github_connected", { toolId: "github.connect", summary: login });
+        note("اتربط ✓ " + login + " — التوكن في ذاكرة الصفحة بس وبيتمسح بقفلها.");
         renderState();
       }).catch(function () {
         token = ""; login = "";
@@ -156,6 +194,17 @@
       });
     };
     $("githubDisconnectBtn").onclick = function () {
+      if (serverConnected) {
+        note("بنفصل…");
+        serverApi("/api/connections", {
+          method: "POST",
+          body: JSON.stringify({ action: "disconnect", provider: "github" })
+        }).then(function (data) {
+          serverConnected = false; login = ""; cancelReview(); renderState();
+          note(data.revoked ? "اتفصل واتلغى عند GitHub ✓" : "اتفصل من Astra ✓");
+        }).catch(function (e) { note("الفصل ما كملش: " + e.message); });
+        return;
+      }
       token = ""; login = ""; cancelReview();
       note("اتفصل ✓ التوكن اتمسح من الصفحة.");
       renderState();
@@ -172,15 +221,34 @@
       var approvalId = null;
       if (engine) {
         var req = engine.requestApproval("github.push",
-          "رفع " + payload.path + " على " + login + "/" + payload.repo, payload);
+          "رفع " + payload.path + " على " + login.replace(/^@/, "") + "/" + payload.repo, payload);
         approvalId = req.id;
       }
       reviewed = { payload: payload, approvalId: approvalId };
+      if (serverConnected) {
+        note("بنجهز المراجعة…");
+        serverApi("/api/connections", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "prepare_write", provider: "github", payload: payload
+          })
+        }).then(function (data) {
+          if (!reviewed || reviewed.payload !== payload) return;
+          reviewed.fingerprint = data.fingerprint;
+          $("githubReview").hidden = false;
+          note("راجع ووافق، ومفيش حاجة هتترفع قبل موافقتك.");
+        }).catch(function (e) {
+          cancelReview();
+          note("التجهيز ما كملش: " + e.message);
+        });
+      }
       $("githubReviewText").textContent =
-        "المستودع: " + login + "/" + payload.repo + (payload.private ? " (خاص)" : " (عام)") +
+        "المستودع: " + login.replace(/^@/, "") + "/" + payload.repo + (payload.private ? " (خاص)" : " (عام)") +
         "\nالملف: " + payload.path + "\n\n" + payload.content.slice(0, 2000);
-      $("githubReview").hidden = false;
-      note("راجع ووافق، ومفيش حاجة هتترفع قبل موافقتك.");
+      if (!serverConnected) {
+        $("githubReview").hidden = false;
+        note("راجع ووافق، ومفيش حاجة هتترفع قبل موافقتك.");
+      }
     };
     $("githubCancelBtn").onclick = function () {
       if (engine && reviewed && reviewed.approvalId) {
@@ -199,11 +267,21 @@
         catch (e) { cancelReview(); note("الطلب اتعدل بعد المراجعة؛ راجعه ووافق من جديد."); return; }
       }
       var payload = reviewed.payload;
+      var fingerprint = reviewed.fingerprint;
       cancelReview();
       note("بنفّذ…");
-      executePush(client, login, payload).then(function (res) {
+      var execution = serverConnected
+        ? serverApi("/api/connections", {
+            method: "POST",
+            body: JSON.stringify({
+              action: "execute_write", provider: "github",
+              payload: payload, fingerprint: fingerprint
+            })
+          }).then(function (data) { return { fileUrl: data.text || "" }; })
+        : executePush(client, login.replace(/^@/, ""), payload);
+      execution.then(function (res) {
         if (engine) engine.logActivity("github_pushed", { toolId: "github.push", summary: res.fileUrl });
-        note("تم ✓ اترفع: " + res.fileUrl);
+        note(serverConnected ? "تم ✓ " + res.fileUrl : "تم ✓ اترفع: " + res.fileUrl);
       }).catch(function (e) {
         note("التنفيذ ما كملش: " + (e.message || "خطأ غير معروف"));
       });
