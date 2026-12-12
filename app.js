@@ -382,7 +382,7 @@ function renderHistory(){
 function hero(){
   chat.innerHTML="";
   const h=document.createElement("div");h.className="hero";
-  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div><h1>Astra</h1><p>قول عاوز إيه، وأنا أنفّذ.</p>'
+  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div><h1>Astra</h1><p>قول طلبك، وأنا أنفّذ.</p>'
     +'<button type="button" id="heroVoiceBtn" aria-label="اتكلم مع Astra بصوتك">🎤</button>'
     +'<p class="hero-voice-hint">دوس واتكلم، وأنا أرد عليك بصوت</p>';
   chat.appendChild(h);
@@ -836,7 +836,7 @@ function toggleVoice(){
   voiceRetries=0;
   setVoiceMode(true);
   setVoiceStatus("برد عليك…","speaking");
-  speak("أهلاً، أنا سامعك. قول عاوز إيه.",()=>{if(voiceMode)startListening(true);});
+  speak("أهلاً، أنا سامعك. قول طلبك، وأنا أنفّذ.",()=>{if(voiceMode)startListening(true);});
 }
 voiceModeBtn.onclick=toggleVoice;
 const voiceStopBtn=$("#voiceStop");if(voiceStopBtn)voiceStopBtn.onclick=()=>setVoiceMode(false);
