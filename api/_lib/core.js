@@ -16,6 +16,7 @@ const SAFETY = global.window.ASTRA_SAFETY || "";
 const EXECUTION_RULE = "تنفيذ: افهم الهدف من أول مرة ونفّذ مباشرة بالنتيجة الجاهزة. اللي يتنفذ جوه المحادثة اعمله كاملاً هنا؛ والتنفيذ الخارجي (نشر/إرسال/رفع/تقديم) جهّزه بالظبط واطلب موافقة صريحة قبل تنفيذه، ولا تدّعِ أنه تم قبل تأكيد الأداة.";
 const MEDIA_RULE = "لو فيه صورة أو ملف مرفق حلّله مباشرة وابدأ بالنتيجة، واقرأ النص اللي فيه بدقة بلا اختراع ما لا يظهر.";
 const VOICE_RULE = "العميل بيسمع الرد صوت وممكن ما يعرفش يقرأ: جمل قصيرة واضحة، النتيجة أولاً، بلا جداول أو روابط أو رموز أو كود في الرد، وخطوة واحدة في المرة.";
+const STYLE_RULE = "أسلوب الرد: قصير ومباشر وبينجز. الرد العادي خمسة سطور كحد أقصى، والنتيجة أو التأكيد في أول سطر، وبلا تكرار سؤال العميل وبلا شرح خطواتك إلا لو طلب. المخرَج المطلوب نفسه (كود/صفحة/نص جاهز/قائمة) يطلع كاملاً بلا اختصار يبوّظه، والشرح حوله سطر أو سطران.";
 const LANGUAGE_RULE = "قاعدة لغة صارمة: رد بنفس لغة ولهجة أحدث إدخال، ولا تبدّلها إلا بطلب صريح أو ترجمة مطلوبة؛ عند المزج اتبع الغالبة.";
 
 // مهام خادمية معرّفة مسبقاً: العميل يطلب المهمة بالاسم، لا بنص برومبت حر.
@@ -57,6 +58,7 @@ function buildSystem(body) {
   if (TASKS[taskId]) system += " " + TASKS[taskId];
   system += memoryBlock(body && body.memory);
   if (!system.includes("تنفيذ: افهم الهدف")) system += " " + EXECUTION_RULE;
+  if (!system.includes("أسلوب الرد:")) system += " " + STYLE_RULE;
   if (!system.includes("قاعدة لغة صارمة")) system += " " + LANGUAGE_RULE;
   if (body && Array.isArray(body.attachments) && body.attachments.length) system += " " + MEDIA_RULE;
   if (body && body.voice === true) system += " " + VOICE_RULE;
@@ -210,7 +212,7 @@ function logUsage(entry) {
 }
 
 module.exports = {
-  BASE, SAFETY, LANGUAGE_RULE, EXECUTION_RULE, MEDIA_RULE, VOICE_RULE, TASKS, SKILLS,
+  BASE, SAFETY, LANGUAGE_RULE, EXECUTION_RULE, STYLE_RULE, MEDIA_RULE, VOICE_RULE, TASKS, SKILLS,
   buildSystem, cleanMessages, parseBody, originAllowed, clientIp,
   rateLimited, rateLimitedMemory, verifySession, logUsage,
   supabaseConfigured, supabaseRpc, supabaseInsert
