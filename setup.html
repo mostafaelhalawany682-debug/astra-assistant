@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>إعداد Astra — فحص التفعيل</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;padding:24px;line-height:1.7;
+       background:#fff;color:#111}
+  @media (prefers-color-scheme:dark){body{background:#111;color:#eee}}
+  main{max-width:640px;margin:auto}
+  li{margin:10px 0}
+  .ok{color:#178a4c}.bad{color:#c62828}.wait{color:#b26a00}
+  code{direction:ltr;unicode-bidi:embed}
+</style>
+</head>
+<body>
+<main>
+  <h1>فحص تفعيل Astra</h1>
+  <p>الصفحة دي لصاحب المشروع: بتفحص شكل الإعداد وحالة الخادم من غير ما تعرض أي مفتاح أو سر.
+     الخطوات الكاملة مرة واحدة في <code>SETUP.md</code>.</p>
+  <ul id="checks"><li>بنفحص…</li></ul>
+</main>
+<script src="config.js"></script>
+<script src="setup.js"></script>
+<script>
+(function () {
+  var list = document.getElementById("checks");
+  function row(ok, label, hint) {
+    var li = document.createElement("li");
+    var mark = ok === true ? "✓" : ok === false ? "✗" : "…";
+    li.innerHTML = "<b class=\"" + (ok === true ? "ok" : ok === false ? "bad" : "wait") +
+      "\">" + mark + "</b> ";
+    var b = document.createElement("b"); b.textContent = label; li.appendChild(b);
+    li.appendChild(document.createTextNode(" — " + hint));
+    return li;
+  }
+  list.innerHTML = "";
+  var cfg = window.ASTRA_CONFIG || {};
+  window.AstraSetup.checkConfig(cfg).forEach(function (c) {
+    list.appendChild(row(c.ok, c.label, c.hint));
+  });
+  window.AstraSetup.probeSupabase(cfg).then(function (p) {
+    list.appendChild(row(p.ok, "فحص Supabase الحي", p.hint));
+  });
+  fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
+    list.appendChild(row(h.anyProvider, "مزود ذكاء على الخادم",
+      h.anyProvider ? "في مزود واحد على الأقل معدّ." : "مفيش مفتاح مزود في Vercel لسه."));
+    list.appendChild(row(h.supabaseReady, "متغيرات Supabase في Vercel",
+      h.supabaseReady ? "الثلاثة موجودين (URL + anon + service_role)."
+        : "ناقص: " + [!h.supabase.url && "SUPABASE_URL",
+                        !h.supabase.anonKey && "SUPABASE_ANON_KEY",
+                        !h.supabase.serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY"]
+                        .filter(Boolean).join("، ")));
+    list.appendChild(row(h.requireAuth ? true : null, "إلزام الحساب والدعوة",
+      h.requireAuth ? "مفعّل (ASTRA_REQUIRE_AUTH=1)."
+        : "لسه مش مفعّل — فعّله آخر خطوة بعد ما حسابك ودعوتك يشتغلوا."));
+  }).catch(function () {
+    list.appendChild(row(null, "حالة الخادم", "تعذر قراءة /api/health (طبيعي لو بتجرب ملفات محلياً)."));
+  });
+})();
+</script>
+</body>
+</html>
