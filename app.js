@@ -379,10 +379,8 @@ function renderHistory(){
 function hero(){
   chat.innerHTML="";
   const h=document.createElement("div");h.className="hero";
-  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div>'
-    +'<button type="button" id="heroVoiceBtn" aria-label="اتكلم مع Astra بصوتك">🎤</button>';
+  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div>';
   chat.appendChild(h);
-  const hb=h.querySelector("#heroVoiceBtn");if(hb)hb.onclick=()=>toggleVoice();
 }
 const SKILL_KEYWORDS={
   "diagnose":["عطل","خربان","مش شغال","لا يعمل","صوت غريب","غسالة","ثلاجة","تلاجة","تكييف","سخان","repair","broken","not working"],
@@ -767,7 +765,7 @@ function setVoiceMode(on){
   voiceMode=on;
   voiceModeBtn.classList.toggle("active",on);
   voiceModeBtn.setAttribute("aria-pressed",on?"true":"false");
-  voiceModeBtn.textContent=on?"⏹":"🎤";
+  voiceModeBtn.innerHTML=on?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>';
   if(voiceBar)voiceBar.hidden=!on;
   if(!on){stopListening();speakToken++;if("speechSynthesis"in window)speechSynthesis.cancel();setLogo("idle");}
 }
