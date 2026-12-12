@@ -825,7 +825,7 @@ voiceModeBtn.onclick=toggleVoice;
 const voiceStopBtn=$("#voiceStop");if(voiceStopBtn)voiceStopBtn.onclick=()=>setVoiceMode(false);
 
 
-// نظام التسجيل بالدعوات: كل مستخدم له 10 دعوات برابطه الشخصي.
+// نظام التسجيل بالدعوات: كل مستخدم له 10 دعوات بكوده الشخصي، لا رابط.
 // الحفظ محلي في النسخة الحالية؛ الحفظ الخادمي والحسابات مرحلة تالية.
 // المستخدم الحالي على جهازه (قبل نظام الدعوات) لا يُمنع فجأة: أي أثر
 // محلي سابق (كود دعوة/محادثات/ذاكرة) يعتبره مسجلاً ويكمل عادي.
@@ -866,15 +866,14 @@ function invitesUsed(){
   return Math.min(INVITE_LIMIT,Math.max(0,n));
 }
 function invitesRemaining(){return INVITE_LIMIT-invitesUsed();}
-function inviteLinkFor(code){return location.origin+location.pathname+"?ref="+encodeURIComponent(code);}
-// حالة واحدة للرابط والعدّ: الخادمي يسبق المحلي ولا يُستبدل به عند النسخ.
+// حالة واحدة للكود والعدّ: الخادمي يسبق المحلي ولا يُستبدل به عند النسخ.
 let inviteState=null;
 function paintInvite(){
-  const linkInput=$("#inviteLink"),countEl=$("#inviteCount"),remainingEl=$("#inviteRemaining");
+  const codeInput=$("#inviteCodeText"),countEl=$("#inviteCount"),remainingEl=$("#inviteRemaining");
   const bar=$("#inviteProgressBar"),progress=$("#inviteProgress"),dots=$("#inviteDots");
   const copyBtn=$("#inviteCopy"),shareBtn=$("#inviteShare");
   if(!inviteState){
-    if(linkInput)linkInput.value="";
+    if(codeInput)codeInput.value="";
     if(remainingEl)remainingEl.textContent="–";
     if(countEl)countEl.textContent="سجّل بدعوة الأول";
     if(bar)bar.style.width="0%";
@@ -884,8 +883,8 @@ function paintInvite(){
     if(shareBtn)shareBtn.disabled=true;
     return "";
   }
-  const {link,used,limit,remaining}=inviteState;
-  if(linkInput)linkInput.value=link;
+  const {code,used,limit,remaining}=inviteState;
+  if(codeInput)codeInput.value=code;
   if(remainingEl)remainingEl.textContent=remaining+(remaining===1?" دعوة متبقية":" دعوات متبقية");
   if(countEl)countEl.textContent=remaining===0?"خلصت دعواتك":used+" من "+limit+" اتستخدمت";
   if(bar)bar.style.width=(limit?used/limit*100:0)+"%";
@@ -900,14 +899,14 @@ function paintInvite(){
   }
   if(copyBtn)copyBtn.disabled=remaining===0;
   if(shareBtn)shareBtn.disabled=remaining===0;
-  return link;
+  return code;
 }
 function renderInvite(){
   if(inviteState&&inviteState.source==="server")return paintInvite();
   const acc=loadAccount();
   if(!acc){inviteState=null;return paintInvite();}
   const code=inviteCode(),used=invitesUsed();
-  inviteState={source:"local",code,link:inviteLinkFor(code),used,limit:INVITE_LIMIT,remaining:INVITE_LIMIT-used};
+  inviteState={source:"local",code,used,limit:INVITE_LIMIT,remaining:INVITE_LIMIT-used};
   return paintInvite();
 }
 function inviteFeedback(text){
@@ -926,79 +925,38 @@ async function copyText(text){
   ta.remove();
   return ok;
 }
-// دعوة معلّقة من الرابط (?ref=...) لزائر لسه ما سجلش
-let pendingInvite=null;
-function cleanInviteUrl(){
-  try{
-    const url=new URL(location.href);
-    if(!url.searchParams.has("ref"))return;
-    url.searchParams.delete("ref");
-    history.replaceState(null,"",url.pathname+(url.searchParams.toString()?"?"+url.searchParams.toString():"")+url.hash);
-  }catch(e){}
-}
-(function trackInvite(){
-  try{
-    const ref=new URLSearchParams(location.search).get("ref");
-    const acc=ensureAccount();
-    if(ref&&/^[A-Za-z0-9_-]{6,32}$/.test(ref)){
-      cleanInviteUrl();
-      // فتح رابطك على جهازك لا يستهلك دعوة أبداً.
-      if(!acc){
-        pendingInvite=ref;
-        sessionStorage.setItem("astra_pending_invite",ref);
-      }
-    }else if(!acc){
-      const saved=sessionStorage.getItem("astra_pending_invite");
-      if(saved&&/^[A-Za-z0-9_-]{6,32}$/.test(saved))pendingInvite=saved;
-    }
-  }catch(e){}
-})();
+// الدخول بالكود بس: لا روابط دعوة، والكود يُكتب أو يُلصق كما هو.
 function extractInviteCode(value){
-  const v=String(value||"").trim();
-  if(!v)return null;
-  try{
-    const url=new URL(v);
-    const ref=url.searchParams.get("ref")||url.searchParams.get("invite")||url.searchParams.get("code");
-    return ref&&/^[A-Za-z0-9_-]{6,32}$/.test(ref)?ref:null;
-  }catch(e){}
+  const v=String(value||"").trim().replace(/\s+/g,"");
   return /^[A-Za-z0-9_-]{6,32}$/.test(v)?v:null;
 }
 function showInviteGate(){
   const gate=$("#inviteGate");if(!gate)return;
   const note=$("#gateInviteNote"),codeWrap=$("#gateCodeWrap"),enter=$("#gateEnter");
-  if(pendingInvite){
-    if(note)note.textContent="✓ وصلك دعوة";
-    if(codeWrap)codeWrap.hidden=true;
-    if(enter)enter.textContent="ادخل";
-  }else{
-    if(note)note.textContent="الدخول بدعوة";
-    if(codeWrap)codeWrap.hidden=false;
-    if(enter)enter.textContent="ادخل";
-  }
+  if(note)note.textContent="الدخول بكود دعوة";
+  if(codeWrap)codeWrap.hidden=false;
+  if(enter)enter.textContent="ادخل";
   gate.hidden=false;
   const codeInput=$("#gateCode");
-  if(codeInput&&!pendingInvite)codeInput.focus();
-  else if(enter)enter.focus();
+  if(codeInput)codeInput.focus();
 }
 const gateForm=$("#gateForm");
 if(gateForm)gateForm.onsubmit=e=>{
   e.preventDefault();
   const err=$("#gateError");
-  const code=pendingInvite||extractInviteCode($("#gateCode").value);
+  const code=extractInviteCode($("#gateCode").value);
   if(!code){
-    if(err)err.textContent="الصق رابط دعوة صحيح.";
+    if(err)err.textContent="اكتب كود دعوة صحيح.";
     return;
   }
   if(code===storedInviteCode()){
-    if(err)err.textContent="ده رابطك أنت.";
+    if(err)err.textContent="ده كودك أنت.";
     return;
   }
   saveAccount({registeredAt:new Date().toISOString(),source:"invite",invitedBy:code,inviteLimit:INVITE_LIMIT});
   localStorage.setItem("astra_invited_by",code);
   let own=inviteCode();
   while(own===code){localStorage.removeItem("astra_invite_code");own=inviteCode();}
-  pendingInvite=null;
-  try{sessionStorage.removeItem("astra_pending_invite");}catch(e2){}
   $("#inviteGate").hidden=true;
   renderInvite();
   input.focus();
@@ -1010,20 +968,20 @@ if(gateCodeInput)gateCodeInput.addEventListener("input",()=>{
 if(!ensureAccount())showInviteGate();
 
 $("#inviteCopy").onclick=async()=>{
-  const link=renderInvite();
-  if(!link||!inviteState||inviteState.remaining===0)return;
-  inviteFeedback(await copyText(link)?"اتنسخ ✓":"انسخ الرابط من الخانة");
-  const linkInput=$("#inviteLink");if(linkInput)linkInput.select();
+  const code=renderInvite();
+  if(!code||!inviteState||inviteState.remaining===0)return;
+  inviteFeedback(await copyText(code)?"اتنسخ ✓":"انسخ الكود من الخانة");
+  const codeInput=$("#inviteCodeText");if(codeInput)codeInput.select();
 };
 $("#inviteShare").onclick=async()=>{
-  const link=renderInvite();
-  if(!link||!inviteState||inviteState.remaining===0)return;
-  const text="دي دعوتي ليك لـAstra — مساعد بيرد بلغتك وينفّذ مهامك.";
+  const code=renderInvite();
+  if(!code||!inviteState||inviteState.remaining===0)return;
+  const text="دي دعوتي ليك لـAstra — مساعد بيرد بلغتك وينفّذ مهامك. كود الدعوة: "+code;
   if(navigator.share){
-    try{await navigator.share({title:"Astra",text,url:link});return;}
+    try{await navigator.share({title:"Astra",text});return;}
     catch(e){if(e&&e.name==="AbortError")return;}
   }
-  inviteFeedback(await copyText(text+"\n"+link)?"اتنسخ ✓":"انسخ الرابط من الخانة");
+  inviteFeedback(await copyText(text)?"اتنسخ ✓":"انسخ الكود من الخانة");
 };
 // محرك الأدوات ومركز الموافقات وسجل النشاط
 if(window.AstraTools){
@@ -1089,7 +1047,7 @@ async function renderAccount(){
     const stats=await window.AstraAuth.inviteStats();
     if(stats&&stats.ok){
       const limit=stats.limit||INVITE_LIMIT,used=Math.min(limit,Math.max(0,stats.used||0));
-      inviteState={source:"server",code:stats.code,link:inviteLinkFor(stats.code),used,limit,remaining:Math.max(0,limit-used)};
+      inviteState={source:"server",code:stats.code,used,limit,remaining:Math.max(0,limit-used)};
       paintInvite();
     }else if(stats&&stats.error==="invite_required"){
       if(status)status.textContent="مسجل دخول، ولسه محتاج تستبدل دعوة عشان تفعّل حسابك ودعواتك العشرة.";
@@ -1128,12 +1086,12 @@ if(signOutBtn)signOutBtn.onclick=async()=>{await window.AstraAuth.signOut();invi
 if(redeemBtn)redeemBtn.onclick=async()=>{
   const raw=$("#accountInviteCode").value.trim();
   const code=extractInviteCode(raw);
-  if(!code){accountError(new Error("الصق رابط أو كود الدعوة الأول"));return;}
+  if(!code){accountError(new Error("اكتب كود الدعوة الأول"));return;}
   try{
     const r=await window.AstraAuth.redeemInvite(code,"");
     if(!r||!r.ok)throw new Error(r&&r.error==="invite_exhausted"?"الدعوة دي خلصت استخداماتها":
-      r&&r.error==="invite_own"?"ده رابطك أنت، الدخول بدعوة من مستخدم تاني":
-      r&&r.error==="already_registered"?"حسابك مفعّل أصلاً":"رابط الدعوة مش صحيح");
+      r&&r.error==="invite_own"?"ده كودك أنت، الدخول بدعوة من مستخدم تاني":
+      r&&r.error==="already_registered"?"حسابك مفعّل أصلاً":"كود الدعوة مش صحيح");
     saveAccount({registeredAt:new Date().toISOString(),source:"server-invite",inviteLimit:10});
     const gate=$("#inviteGate");if(gate)gate.hidden=true;
     renderAccount();renderInvite();

@@ -31,8 +31,8 @@
       <div class="invite-head"><strong id="inviteRemaining">–</strong><span id="inviteCount" aria-live="polite"></span></div>
       <div class="invite-dots" id="inviteDots" aria-hidden="true"></div>
       <div class="invite-progress" id="inviteProgress" role="progressbar" aria-label="تقدم الدعوات" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><span id="inviteProgressBar"></span></div>
-      <div class="invite-link-row">
-        <input id="inviteLink" type="text" readonly aria-label="رابط الدعوة الشخصي">
+      <div class="invite-code-row">
+        <input id="inviteCodeText" type="text" readonly dir="ltr" autocomplete="off" spellcheck="false" aria-label="كود الدعوة الشخصي">
         <button type="button" id="inviteCopy">نسخ</button>
       </div>
       <button type="button" id="inviteShare">مشاركة الدعوة</button>
@@ -54,7 +54,7 @@
       </div>
       <div id="accountSigned" hidden>
         <div id="accountRedeem" hidden>
-          <label>رابط أو كود الدعوة<input id="accountInviteCode" type="text" dir="ltr"></label>
+          <label>كود الدعوة<input id="accountInviteCode" type="text" dir="ltr"></label>
           <button type="button" id="accountRedeemBtn">فعّل حسابي بالدعوة</button>
         </div>
         <button type="button" id="accountSignOut">تسجيل الخروج</button>
@@ -155,7 +155,7 @@
     <h1 id="inviteGateTitle">Astra</h1>
     <p class="invite-gate-note" id="gateInviteNote"></p>
     <form id="gateForm">
-      <label id="gateCodeWrap"><span class="sr-only">رابط أو كود الدعوة</span><input id="gateCode" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="رابط أو كود الدعوة"></label>
+      <label id="gateCodeWrap"><span class="sr-only">كود الدعوة</span><input id="gateCode" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="كود الدعوة"></label>
       <button type="submit" id="gateEnter">ادخل</button>
     </form>
     <p class="invite-gate-sub">ليك 10 دعوات بعد الدخول</p>
