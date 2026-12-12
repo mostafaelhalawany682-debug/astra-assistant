@@ -221,3 +221,11 @@ body.dragging main{outline:2px dashed var(--focus);outline-offset:-10px;border-r
 .schedule-item small{display:block;color:var(--muted)}
 .schedule-item button,.fact-item button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 11px;cursor:pointer;font-size:12px;flex:none}
 .streaming-cursor::after{content:"▍";color:var(--muted);animation:astra-blink 1s steps(1) infinite}
+
+/* الموصلات زي الكبار: قسم واحد نضيف، حالة كل موصل واضحة */
+.connect-summary{color:var(--muted);font-size:12px;font-weight:500;margin-inline-start:6px}
+.drawer-section>.connect-box{padding:2px 0 12px}
+.connect-card label{display:grid;gap:6px;color:var(--muted);font-size:13px}
+.connect-card input,.connect-card textarea{width:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--ink);padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
+.connect-card>div{display:grid;gap:8px}
+.connect-card .gmail-body{white-space:pre-wrap}

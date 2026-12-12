@@ -151,7 +151,16 @@
     "لتر": ["vol", 1], "مل": ["vol", 0.001], "مللي": ["vol", 0.001], "جالون": ["vol", 3.78541],
     // وقت (ثانية)
     "ثانيه": ["time", 1], "ثواني": ["time", 1], "دقيقه": ["time", 60], "دقايق": ["time", 60],
-    "ساعه": ["time", 3600], "ساعات": ["time", 3600], "يوم": ["time", 86400], "ايام": ["time", 86400]
+    "ساعه": ["time", 3600], "ساعات": ["time", 3600], "يوم": ["time", 86400], "ايام": ["time", 86400],
+    // مساحة (متر مربع)
+    "متر مربع": ["area", 1], "امتار مربعه": ["area", 1], "كيلومتر مربع": ["area", 1000000],
+    "هكتار": ["area", 10000], "فدان": ["area", 4200.83], "قيراط": ["area", 175.035], "سهم": ["area", 7.293],
+    // بيانات (بايت)
+    "بايت": ["data", 1], "كيلوبايت": ["data", 1024], "ميجابايت": ["data", 1048576], "ميجا": ["data", 1048576],
+    "جيجابايت": ["data", 1073741824], "جيجا": ["data", 1073741824], "تيرابايت": ["data", 1099511627776], "تيرا": ["data", 1099511627776],
+    // سرعة (م/ث)
+    "متر في الثانيه": ["speed", 1], "كيلومتر في الساعه": ["speed", 1000/3600], "كم في الساعه": ["speed", 1000/3600],
+    "ميل في الساعه": ["speed", 0.44704]
   };
   const UNIT_NAMES = Object.keys(UNITS).sort((a, b) => b.length - a.length);
   function tryConvert(t) {
@@ -629,6 +638,92 @@
     return null;
   }
 
+
+  // ---------- تقويم وجهات اتصال وروابط وتوقيت ونسخة احتياطية ----------
+  function icsDate(d){return d.toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";}
+  function escIcs(x){return String(x).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");}
+  function tryFreeTools(t, original, now) {
+    let m;
+    if (/^(اعمل|جهز|نزل)?\s*(لي)?\s*(نسخه احتياطيه|نسخة احتياطية|باك اب|backup)$/.test(t) ||
+        /(اعمل|جهز|نزل)\s*(لي)?\s*نسخه احتياطيه/.test(t))
+      return result("data.backup", "نسخة احتياطية", "بنزّل نسخة بياناتك ✓",
+        { localAction: { type: "data.export" } });
+    // حدث تقويم: "اعمل حدث: اجتماع بكرة الساعة 9" / "ضيف للتقويم ..."
+    m = String(original).match(/(?:اعمل|أنشئ|انشئ|ضيف|أضف)\s*(?:لي)?\s*(?:حدث|موعد)?\s*(?:في\s*)?(?:التقويم|تقويم|كالندر|calendar)?\s*[:：]?\s*([\s\S]+)/i);
+    if (m && /(حدث|تقويم|كالندر|calendar)/.test(t) && m[1].trim().length >= 2) {
+      const clock = parseClock(t) || { hour: 9, minute: 0 };
+      const at = new Date(now); at.setHours(clock.hour, clock.minute, 0, 0);
+      const dm = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (dm) at.setFullYear(+dm[1], +dm[2] - 1, +dm[3]);
+      else if (/(بكره|غدا)/.test(t)) at.setDate(at.getDate() + 1);
+      else {
+        const dayName = Object.keys(WEEKDAYS).find(d => t.includes(d));
+        if (dayName) { let add = (WEEKDAYS[dayName] - now.getDay() + 7) % 7;
+          at.setDate(at.getDate() + add); if (at <= now) at.setDate(at.getDate() + 7); }
+        else if (at <= now) at.setDate(at.getDate() + 1);
+      }
+      const durM = t.match(/(?:لمده|مدة|مدته)\s*(\d+(?:\.\d+)?)\s*(ساعه|ساعات|دقيقه|دقايق)/);
+      const durMin = durM ? num(durM[1]) * (/(ساعه|ساعات)/.test(durM[2]) ? 60 : 1) : 60;
+      const end = new Date(at.getTime() + durMin * 60000);
+      const title = scheduleLabel(m[1]).replace(/(?:حدث|تقويم|كالندر)/g, " ").replace(/\s+/g, " ").trim() || "موعد";
+      const ics = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Astra//AR","BEGIN:VEVENT",
+        "UID:" + Date.now() + "@astra","DTSTAMP:" + icsDate(now),
+        "DTSTART:" + icsDate(at),"DTEND:" + icsDate(end),
+        "SUMMARY:" + escIcs(title),"END:VEVENT","END:VCALENDAR"].join("\r\n");
+      const g = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" +
+        encodeURIComponent(title) + "&dates=" + icsDate(at) + "/" + icsDate(end);
+      return result("calendar.create", "حدث تقويم",
+        "الحدث جاهز ✓ " + title + " — " + fmtDate(at) + " الساعة " +
+        fmt(clock.hour) + ":" + String(clock.minute).padStart(2, "0") +
+        "\nنزّل ملف التقويم أو افتحه في تقويم جوجل:\n" + g,
+        { artifact: { filename: "astra-event.ics", content: ics, mime: "text/calendar;charset=utf-8" },
+          copyText: g });
+    }
+    // كارت اتصال vCard: "اعمل كارت اتصال: أحمد، 0100...، a@b.com"
+    m = String(original).match(/(?:اعمل|أنشئ|انشئ|جهز)\s*(?:لي)?\s*(?:كارت|بطاقة|بطاقه)\s*(?:اتصال|تواصل|vcard)?\s*[:：]?\s*([\s\S]+)/i);
+    if (m && /(كارت|بطاقه|vcard)/.test(t)) {
+      const body = m[1];
+      const email = (body.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) || [])[0] || "";
+      const phone = (body.match(/\+?[\d][\d\s-]{7,}\d/) || [])[0] || "";
+      const name = body.replace(email, "").replace(phone, "").split(/[,،\n]/)[0].trim();
+      if (name && (phone || email)) {
+        const vcf = ["BEGIN:VCARD","VERSION:3.0","FN:" + name,
+          phone ? "TEL;TYPE=CELL:" + phone.replace(/[\s-]/g, "") : "",
+          email ? "EMAIL:" + email : "","END:VCARD"].filter(Boolean).join("\r\n");
+        return result("contact.create", "كارت اتصال", "الكارت جاهز ✓ " + name,
+          { artifact: { filename: "astra-contact.vcf", content: vcf, mime: "text/vcard;charset=utf-8" } });
+      }
+    }
+    // روابط اتصال مباشرة
+    m = String(original).match(/(?:رابط\s*)?(?:ايميل|إيميل|ميل)\s*(?:ل)?\s*([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\s*(?:[:：]\s*([\s\S]+))?/);
+    if (m && /(رابط|ايميل|إيميل)/.test(t)) {
+      const link = "mailto:" + m[1] + (m[2] && m[2].trim() ? "?subject=" + encodeURIComponent(m[2].trim()) : "");
+      return result("link.create", "رابط إيميل", link, { copyText: link });
+    }
+    m = String(original).match(/(?:رابط\s*)?(?:اتصال|تليفون|مكالمة|مكالمه)\s*(?:ب|ل)?\s*([+\d][\d\s-]{7,}\d)/);
+    if (m && /(رابط|اتصال|مكالمه)/.test(t)) {
+      const link = "tel:" + m[1].replace(/[\s-]/g, "");
+      return result("link.create", "رابط اتصال", link, { copyText: link });
+    }
+    // توقيت مدينة
+    const CITIES = { "القاهره":"Africa/Cairo","الرياض":"Asia/Riyadh","دبي":"Asia/Dubai",
+      "الكويت":"Asia/Kuwait","الدوحه":"Asia/Qatar","لندن":"Europe/London","باريس":"Europe/Paris",
+      "برلين":"Europe/Berlin","نيويورك":"America/New_York","لوس انجلوس":"America/Los_Angeles",
+      "طوكيو":"Asia/Tokyo","اسطنبول":"Europe/Istanbul","القدس":"Asia/Jerusalem","بغداد":"Asia/Baghdad",
+      "عمان":"Asia/Amman","بيروت":"Asia/Beirut","الدار البيضاء":"Africa/Casablanca","تونس":"Africa/Tunis" };
+    if (/(الساعه كام|الوقت|توقيت)/.test(t)) {
+      const city = Object.keys(CITIES).find(c => t.includes(c));
+      if (city) {
+        try {
+          const when = new Intl.DateTimeFormat("ar-EG", { timeZone: CITIES[city],
+            weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(now);
+          return result("date.timezone", "توقيت " + city, when);
+        } catch (e) { return null; }
+      }
+    }
+    return null;
+  }
+
   // ---------- كشف تنفيذ خارجي: تجهيز + موافقة، لا تنفيذ صامت ----------
   const EXTERNAL = [
     { toolId: "social.publish", re: /(?:^|\s)و?(انشر|انشره|انشرها|نزله|نزلها)\s+(?:علي|في|البوست|المنشور|ده|دي|فيسبوك|انستجرام|تيك|يوتيوب|تويتر|اكس)/ },
@@ -653,7 +748,7 @@
     if (!t) return null;
     // رابط في الطلب؟ التصفح والمعاينة شغل الخادم/الواجهة، لا أداة محلية.
     if (/(?:https?:\/\/|www\.)/.test(t)) return null;
-    return tryMemory(t, text) || tryNotes(t, text) || tryTasks(t, text) ||
+    return tryFreeTools(t, text, now) || tryMemory(t, text) || tryNotes(t, text) || tryTasks(t, text) ||
       tryHistorySearch(t, text) || trySchedule(t, text, now) ||
       tryFile(t, text) || tryChecklist(t, text) || tryReminder(t, text) ||
       tryPassword(t, rand) || tryExtraTools(t, text, now) || tryMoreTools(t, text, now, rand) ||

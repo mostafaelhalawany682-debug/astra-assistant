@@ -63,9 +63,10 @@
   </details>
 
   <details class="drawer-section">
-    <summary>الإيميل</summary>
+    <summary>الموصلات <span class="connect-summary" id="connectorsSummary"></span></summary>
+    <div class="connect-box">
     <div class="connect-card" id="gmailCard">
-      <div class="connect-card-head"><span></span><span class="connect-status" id="gmailConnStatus">غير مربوط</span></div>
+      <div class="connect-card-head"><span>الإيميل (Gmail)</span><span class="connect-status" id="gmailConnStatus">غير مربوط</span></div>
       <p id="gmailStatus"></p>
       <div id="gmailSetup" hidden>
         <input id="gmailClientIdInput" type="text" dir="ltr" aria-label="Google Client ID">
@@ -94,12 +95,9 @@
         </div>
       </div>
     </div>
-  </details>
 
-  <details class="drawer-section">
-    <summary>GitHub</summary>
     <div class="connect-card" id="githubCard">
-      <div class="connect-card-head"><span></span><span class="connect-status" id="githubConnStatus">غير مربوط</span></div>
+      <div class="connect-card-head"><span>GitHub</span><span class="connect-status" id="githubConnStatus">غير مربوط</span></div>
       <div id="githubConnectBox">
         <label>توكن GitHub<input id="githubToken" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
         <button type="button" id="githubConnectBtn">اربط GitHub</button>
@@ -118,6 +116,89 @@
       </div>
       <button type="button" id="githubDisconnectBtn" hidden>افصل GitHub</button>
       <p class="memory-note" id="githubNote" aria-live="polite"></p>
+    </div>
+
+    <div class="connect-card" id="calendarCard">
+      <div class="connect-card-head"><span>تقويم جوجل</span><span class="connect-status" id="calendarConnStatus">غير مربوط</span></div>
+      <button type="button" id="calendarConnectBtn">اربط التقويم بجوجل</button>
+      <div id="calendarBox" hidden>
+        <button type="button" id="calendarListBtn">أحداثي الجاية</button>
+        <div class="gmail-body" id="calendarList"></div>
+        <label>حدث جديد<input id="calendarTitle" type="text"></label>
+        <label>الميعاد<input id="calendarWhen" type="datetime-local"></label>
+        <label>المدة بالدقائق<input id="calendarMinutes" type="number" min="5" step="5" value="60"></label>
+        <button type="button" id="calendarReviewBtn">راجع ووافق</button>
+        <div id="calendarReview" class="gmail-review" hidden>
+          <div class="gmail-body" id="calendarReviewText"></div>
+          <button type="button" id="calendarApproveBtn">أوافق وأنفّذ</button>
+          <button type="button" id="calendarCancelBtn">إلغاء</button>
+        </div>
+      </div>
+      <button type="button" id="calendarDisconnectBtn" hidden>افصل التقويم</button>
+      <p class="memory-note" id="calendarNote" aria-live="polite"></p>
+    </div>
+
+    <div class="connect-card" id="driveCard">
+      <div class="connect-card-head"><span>Google Drive</span><span class="connect-status" id="driveConnStatus">غير مربوط</span></div>
+      <button type="button" id="driveConnectBtn">اربط Drive بجوجل</button>
+      <div id="driveBox" hidden>
+        <button type="button" id="driveListBtn">ملفات Astra في Drive</button>
+        <div class="gmail-body" id="driveList"></div>
+        <label>اسم ملف جديد<input id="driveName" type="text"></label>
+        <label>المحتوى<textarea id="driveContent" rows="5"></textarea></label>
+        <button type="button" id="driveReviewBtn">راجع ووافق</button>
+        <div id="driveReview" class="gmail-review" hidden>
+          <div class="gmail-body" id="driveReviewText"></div>
+          <button type="button" id="driveApproveBtn">أوافق وأنفّذ</button>
+          <button type="button" id="driveCancelBtn">إلغاء</button>
+        </div>
+      </div>
+      <button type="button" id="driveDisconnectBtn" hidden>افصل Drive</button>
+      <p class="memory-note" id="driveNote" aria-live="polite"></p>
+    </div>
+
+    <div class="connect-card" id="telegramCard">
+      <div class="connect-card-head"><span>تيليجرام (بوتك)</span><span class="connect-status" id="telegramConnStatus">غير مربوط</span></div>
+      <div id="telegramConnectBox">
+        <label>توكن البوت<input id="telegramToken" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+        <button type="button" id="telegramConnectBtn">اربط تيليجرام</button>
+      </div>
+      <div id="telegramBox" hidden>
+        <label>معرّف المحادثة أو @القناة<input id="telegramChatId" type="text" dir="ltr" autocomplete="off" spellcheck="false"></label>
+        <label>الرسالة<textarea id="telegramText" rows="4"></textarea></label>
+        <button type="button" id="telegramReviewBtn">راجع ووافق</button>
+        <div id="telegramReview" class="gmail-review" hidden>
+          <div class="gmail-body" id="telegramReviewText"></div>
+          <button type="button" id="telegramApproveBtn">أوافق وأرسل</button>
+          <button type="button" id="telegramCancelBtn">إلغاء</button>
+        </div>
+      </div>
+      <button type="button" id="telegramDisconnectBtn" hidden>افصل تيليجرام</button>
+      <p class="memory-note" id="telegramNote" aria-live="polite"></p>
+    </div>
+
+    <div class="connect-card" id="webhookCard">
+      <div class="connect-card-head"><span>ويب هوك</span><span class="connect-status" id="webhookConnStatus">غير مربوط</span></div>
+      <label>رابط الويب هوك<input id="webhookUrl" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+      <label>الرسالة<textarea id="webhookText" rows="4"></textarea></label>
+      <button type="button" id="webhookReviewBtn">راجع ووافق</button>
+      <div id="webhookReview" class="gmail-review" hidden>
+        <div class="gmail-body" id="webhookReviewText"></div>
+        <button type="button" id="webhookApproveBtn">أوافق وأرسل</button>
+        <button type="button" id="webhookCancelBtn">إلغاء</button>
+      </div>
+      <button type="button" id="webhookClearBtn">امسح الرابط</button>
+      <p class="memory-note" id="webhookNote" aria-live="polite"></p>
+    </div>
+
+    <div class="connect-card" id="whatsappCard">
+      <div class="connect-card-head"><span>واتساب</span><span class="connect-status">قريباً</span></div>
+      <p>محتاج رقم مخصص ومراجعة ميتا ورسوم محادثات.</p>
+    </div>
+    <div class="connect-card" id="metaCard">
+      <div class="connect-card-head"><span>فيسبوك وإنستجرام</span><span class="connect-status">قريباً</span></div>
+      <p>محتاج تطبيق ميتا ومراجعة صلاحيات النشر.</p>
+    </div>
     </div>
   </details>
 
@@ -147,6 +228,11 @@
       <div class="memory-actions">
         <button type="button" id="memorySave">حفظ الذاكرة</button>
         <button type="button" id="memoryClear">مسح الذاكرة</button>
+      </div>
+      <div class="memory-actions">
+        <button type="button" id="dataExport">نسخة احتياطية</button>
+        <button type="button" id="dataImportBtn">استيراد نسخة</button>
+        <input type="file" id="dataImport" hidden accept="application/json,.json">
       </div>
       <div id="memoryFacts"></div>
       <p class="memory-status" id="memoryStatus" aria-live="polite"></p>
@@ -195,6 +281,7 @@
 <script src="auth.js"></script>
 <script src="gmail.js"></script>
 <script src="github.js"></script>
+<script src="connectors.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

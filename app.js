@@ -530,8 +530,27 @@ document.addEventListener("drop",e=>{if(e.dataTransfer?.files?.length)addFiles(e
 // ---------- تنفيذ محلي: ذاكرة وملاحظات ومهام وبحث محادثات ----------
 function loadList(key){try{return JSON.parse(localStorage.getItem(key)||"[]")}catch(e){return []}}
 function saveList(key,list){localStorage.setItem(key,JSON.stringify(list.slice(-200)));}
+const BACKUP_KEYS=["astra_history","astra_memory","astra_notes","astra_tasks","astra_schedules","astra_approvals","astra_activity","astra_feedback"];
+function exportBackup(){
+  const data={app:"astra",version:1,exportedAt:new Date().toISOString(),items:{}};
+  BACKUP_KEYS.forEach(k=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");if(v!=null)data.items[k]=v;}catch(e){}});
+  downloadFile("astra-backup.json",JSON.stringify(data,null,2),"application/json;charset=utf-8");
+  return "نزّلت نسخة احتياطية ✓ (ذاكرة وملاحظات ومهام وتذكيرات ومحادثات، بلا حسابات أو أسرار).";
+}
+async function importBackup(file){
+  if(!file||file.size>5*1024*1024)throw new Error("size");
+  const data=JSON.parse(await file.text());
+  if(!data||data.app!=="astra"||!data.items||typeof data.items!=="object")throw new Error("shape");
+  let count=0;
+  BACKUP_KEYS.forEach(k=>{if(k in data.items){localStorage.setItem(k,JSON.stringify(data.items[k]));count++;}});
+  if(!count)throw new Error("empty");
+  try{history=JSON.parse(localStorage.getItem("astra_history")||"[]")}catch(e){history=[]}
+  renderHistory();renderMemory();renderSchedules();
+  return count;
+}
 function runLocalAction(action){
   const norm=s=>String(s||"").toLowerCase().replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");
+  if(action.type==="data.export")return exportBackup();
   if(action.type==="memory.add"){
     const m=loadMemory();m.enabled=true;m.facts=m.facts||[];
     if(!m.facts.some(f=>norm(f)===norm(action.fact)))m.facts.push(action.fact);
@@ -1127,6 +1146,16 @@ if(redeemBtn)redeemBtn.onclick=async()=>{
 };
 renderApprovals();renderAccount();
 
+const dataExportBtn=$("#dataExport"),dataImportBtn=$("#dataImportBtn"),dataImportInput=$("#dataImport");
+if(dataExportBtn)dataExportBtn.onclick=()=>{const st=$("#memoryStatus");if(st)st.textContent=exportBackup();};
+if(dataImportBtn&&dataImportInput){dataImportBtn.onclick=()=>dataImportInput.click();
+  dataImportInput.addEventListener("change",async()=>{
+    const st=$("#memoryStatus");const file=dataImportInput.files[0];dataImportInput.value="";
+    if(!file)return;
+    if(!confirm("استيراد النسخة هيستبدل بياناتك الحالية على الجهاز. أكمل؟"))return;
+    try{const n=await importBackup(file);if(st)st.textContent="اتستوردت النسخة ✓ ("+n+" أقسام).";}
+    catch(e){if(st)st.textContent="الملف ده مش نسخة Astra سليمة.";}
+  });}
 renderHistory();renderMemory();renderInvite();renderSchedules();hero();checkSchedules();
 if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
