@@ -30,9 +30,6 @@ async function copyText(text,button,label){
 }
 function addPagePreview(container,code){
   const box=document.createElement("div");box.className="page-box";
-  const head=document.createElement("div");head.className="page-box-head";
-  const title=document.createElement("strong");title.textContent="جاهزة ✓";
-  head.appendChild(title);box.appendChild(head);
   const frame=document.createElement("iframe");
   frame.className="page-preview";frame.title="معاينة الصفحة";
   frame.setAttribute("sandbox","allow-scripts");
@@ -101,7 +98,7 @@ function addSitePreview(container,raw,options){
   title.textContent=url?url.hostname.replace(/^www\./,""):"رابط";
   head.appendChild(title);box.appendChild(head);
   const desc=document.createElement("p");desc.className="site-desc";
-  desc.textContent=safety.embed?((options&&options.history)?"معاينة الموقع.":"بجيب معلوماته…"):safety.note;
+  desc.textContent=safety.embed?"":safety.note;desc.hidden=!desc.textContent;
   box.appendChild(desc);
   let frame=null,toggleBtn=null;
   if(safety.embed&&url){
@@ -114,13 +111,13 @@ function addSitePreview(container,raw,options){
   }
   const actions=document.createElement("div");actions.className="site-actions";
   if(frame){
-    toggleBtn=document.createElement("button");toggleBtn.type="button";toggleBtn.textContent="إخفاء المعاينة";
-    toggleBtn.onclick=()=>{frame.hidden=!frame.hidden;toggleBtn.textContent=frame.hidden?"إظهار المعاينة":"إخفاء المعاينة";};
+    toggleBtn=document.createElement("button");toggleBtn.type="button";toggleBtn.textContent="إخفاء";
+    toggleBtn.onclick=()=>{frame.hidden=!frame.hidden;toggleBtn.textContent=frame.hidden?"إظهار":"إخفاء";};
     actions.appendChild(toggleBtn);
   }
   if(safety.open&&url){
     const open=document.createElement("a");open.className="site-open";
-    open.href=url.href;open.target="_blank";open.rel="noopener noreferrer";open.textContent="فتح الموقع ↗";
+    open.href=url.href;open.target="_blank";open.rel="noopener noreferrer";open.textContent="فتح ↗";
     actions.appendChild(open);
   }
   box.appendChild(actions);
@@ -133,16 +130,16 @@ function enrichSitePreviews(cards,sources){
     if(!source)return;
     if(source.title)card.querySelector(".site-title").textContent=source.title;
     const desc=card.querySelector(".site-desc");
-    if(desc)desc.textContent=source.description||"فتحت الموقع، والمعلومات في الرد تحت.";
+    if(desc){desc.textContent=source.description||"";desc.hidden=!desc.textContent;}
     const open=card.querySelector(".site-open");
     if(open&&source.url&&previewSafety(source.url).open)open.href=source.url;
     if(source.embeddable===false){
       const frame=card.querySelector(".site-frame");
       if(frame)frame.hidden=true;
       const desc2=card.querySelector(".site-desc");
-      if(desc2&&!source.description)desc2.textContent="الموقع مانع المعاينة جوه — افتحه من الزرار.";
+      if(desc2&&!source.description){desc2.textContent="الموقع مانع المعاينة جوه — افتحه من الزرار.";desc2.hidden=false;}
       const toggle=card.querySelector(".site-actions button");
-      if(toggle&&/المعاينة/.test(toggle.textContent))toggle.hidden=true;
+      if(toggle)toggle.hidden=true;
     }
   });
 }
@@ -202,7 +199,7 @@ function appendApprovalCard(container,external,prepared){
   const badge=document.createElement("span");badge.className="tool-badge";badge.textContent="بانتظار موافقتك";
   head.append(title,badge);card.appendChild(head);
   const note=document.createElement("p");note.className="tool-steps";
-  note.textContent="جهّزته. التنفيذ بره محتاج موافقتك الأول.";
+  note.textContent="التنفيذ بره بموافقتك.";
   card.appendChild(note);
   const actions=document.createElement("div");actions.className="tool-actions";
   const yes=document.createElement("button");yes.type="button";yes.textContent="أوافق وأنفّذ";
@@ -261,7 +258,7 @@ function speak(text,onDone){
   if(!("speechSynthesis"in window)||!clean){if(onDone)onDone();return;}
   const token=++speakToken;
   speechSynthesis.cancel();
-  setVoiceStatus("برد عليك…","speaking");setLogo("speaking");
+  setVoiceStatus("speaking");setLogo("speaking");
   const arabic=/[\u0600-\u06FF]/.test(clean);
   const navLang=navigator.language||"ar-EG";
   const lang=arabic?(navLang.toLowerCase().startsWith("ar")?navLang:"ar-EG"):navLang;
@@ -372,7 +369,7 @@ function save(){
   renderHistory();
 }
 function renderHistory(){
-  const box=$("#history");box.innerHTML=history.length?"":"<p class='privacy'>لسه مفيش محادثات محفوظة.</p>";
+  const box=$("#history");box.innerHTML="";
   history.forEach(h=>{
     const b=document.createElement("button");b.className="hist";b.textContent=h.title;
     b.onclick=()=>{convo=h;skill=null;chat.innerHTML="";h.messages.forEach(m=>addMsg(m.role==="user"?"user":"bot",m.content,{history:true}));closeDrawer();};
@@ -382,9 +379,8 @@ function renderHistory(){
 function hero(){
   chat.innerHTML="";
   const h=document.createElement("div");h.className="hero";
-  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div><h1>Astra</h1><p>قول طلبك، وأنا أنفّذ.</p>'
-    +'<button type="button" id="heroVoiceBtn" aria-label="اتكلم مع Astra بصوتك">🎤</button>'
-    +'<p class="hero-voice-hint">دوس واتكلم، وأنا أرد عليك بصوت</p>';
+  h.innerHTML='<div class="hero-logo">'+LOGO_SVG+'</div>'
+    +'<button type="button" id="heroVoiceBtn" aria-label="اتكلم مع Astra بصوتك">🎤</button>';
   chat.appendChild(h);
   const hb=h.querySelector("#heroVoiceBtn");if(hb)hb.onclick=()=>toggleVoice();
 }
@@ -602,7 +598,7 @@ function loadSchedules(){return loadList("astra_schedules");}
 function renderSchedules(){
   const box=$("#scheduleList");if(!box)return;
   const list=loadSchedules().sort((a,b)=>new Date(a.at)-new Date(b.at));
-  box.innerHTML=list.length?"":"<p class='memory-note'>مفيش مهام مجدولة.</p>";
+  box.innerHTML="";
   list.forEach(item=>{
     const row=document.createElement("div");row.className="schedule-item";
     const info=document.createElement("span");
@@ -680,13 +676,11 @@ async function send(text,sentAttachments){
     else if(exec.reminder)addSchedule({label:exec.reminder.label,delayMs:exec.reminder.delayMs});
     convo.messages.push({role:"assistant",content:exec.result});save();
     glowLogo();
-    if(voiceMode){setVoiceStatus("بنفّذ…","thinking");speak(exec.result,()=>{if(voiceMode)startListening(true);});}
+    if(voiceMode){setVoiceStatus("thinking");speak(exec.result,()=>{if(voiceMode)startListening(true);});}
     return;
   }
-  const isSearch=/(?:ابحث|دور|دوّر|search|look up)/i.test(text);
-  const typingLabel=atts.length?"بقرأ المرفق…":/(?:https?:\/\/|www\.)/i.test(text)?"بفتح الرابط…":isSearch?"ببحث…":"بنفّذ…";
-  if(voiceMode)setVoiceStatus("بنفّذ…","thinking");
-  const typing=addMsg("bot",typingLabel,{plain:true});typing.classList.add("typing");
+  if(voiceMode)setVoiceStatus("thinking");
+  const typing=addMsg("bot","…",{plain:true});typing.classList.add("typing");
   setLogo("thinking");
   $("#sendBtn").disabled=true;
   const failWith=t=>{addMsg("bot",t);if(voiceMode)speak(t,()=>{if(voiceMode)startListening(true);});};
@@ -735,10 +729,7 @@ async function send(text,sentAttachments){
     if(data.error==="unsupported_file"||data.error==="bad_file"){failWith("المرفق مش مقروء. ابعت صورة أو PDF أو ملف نصي.");return;}
     if(!data.reply)throw new Error(data.error||r.status);
     enrichSitePreviews(siteCards,data.sources);siteEnriched=true;
-    let reply=data.reply;
-    const sources=(data.sources||[]).filter(s=>s&&s.url&&!reply.includes(s.url));
-    if(sources.length===1)reply+="\n\nالمصدر: "+sources[0].url;
-    else if(sources.length>1)reply+="\n\nالمصادر:\n"+sources.slice(0,5).map((s,i)=>(i+1)+". "+(s.title?s.title+" — ":"")+s.url).join("\n");
+    const reply=data.reply;
     const replyEl=addMsg("bot",reply);
     if(external)appendApprovalCard(replyEl,external,reply);
     convo.messages.push({role:"assistant",content:reply});save();
@@ -747,10 +738,6 @@ async function send(text,sentAttachments){
     typing.remove();
     failWith("الاتصال وقع. جرّب تاني.");
   }finally{
-    if(!siteEnriched)siteCards.forEach(card=>{
-      const desc=card.querySelector(".site-desc");
-      if(desc&&desc.textContent==="بجيب معلوماته…")desc.textContent="المعاينة قدامك. المعلومات ما وصلتش دلوقتي.";
-    });
     $("#sendBtn").disabled=false;if(!voiceMode||!recognition)setLogo("idle");glowLogo();
   }
 }
@@ -767,10 +754,9 @@ input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventD
 // مصمم للي مش بيعرف يكتب ويقرأ: حالة واضحة باللون والحركة، ترحيب
 // وأخطاء بالصوت، ووقف بزرار كبير. بلا كتابة ولا قراءة في أي خطوة.
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const voiceModeBtn=$("#voiceModeBtn"),voiceBar=$("#voiceBar"),voiceStatus=$("#voiceStatus");
+const voiceModeBtn=$("#voiceModeBtn"),voiceBar=$("#voiceBar");
 let voiceRetries=0;
-function setVoiceStatus(text,state){
-  if(voiceStatus)voiceStatus.textContent=text;
+function setVoiceStatus(state){
   if(voiceBar)voiceBar.dataset.state=state||"listening";
 }
 function stopListening(){
@@ -792,16 +778,15 @@ function startListening(continuous){
   const navLang=navigator.language||"ar-EG";
   rec.lang=navLang.toLowerCase().startsWith("ar")?navLang:"ar-EG";
   rec.interimResults=true;
-  setVoiceStatus("بسمعك… اتكلم","listening");setLogo("listening");
+  setVoiceStatus("listening");setLogo("listening");
   let gotResult=false;
   rec.onresult=e=>{
-    let interim="",finalText="";
-    for(const r of e.results){if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}
-    if(interim&&!finalText)setVoiceStatus(interim,"listening");
+    let finalText="";
+    for(const r of e.results){if(r.isFinal)finalText+=r[0].transcript;}
     if(finalText.trim()){
       gotResult=true;voiceRetries=0;
       input.value=finalText.trim();
-      setVoiceStatus("بنفّذ…","thinking");
+      setVoiceStatus("thinking");
       $("#composer").requestSubmit();
     }
   };
@@ -835,7 +820,7 @@ function toggleVoice(){
   if(!SR){speak("الميكروفون مش متاح في المتصفح ده. جرّب كروم.");return;}
   voiceRetries=0;
   setVoiceMode(true);
-  setVoiceStatus("برد عليك…","speaking");
+  setVoiceStatus("speaking");
   speak("أهلاً، أنا سامعك. قول طلبك، وأنا أنفّذ.",()=>{if(voiceMode)startListening(true);});
 }
 voiceModeBtn.onclick=toggleVoice;
@@ -953,7 +938,7 @@ if(gateEnterBtn)gateEnterBtn.onclick=()=>{
     return;
   }
   const acc={registeredAt:new Date().toISOString(),source:"invite",invitedBy:code,inviteLimit:INVITE_LIMIT};
-  const name=$("#gateName").value.trim().slice(0,120);
+  const name=($("#gateName")?$("#gateName").value.trim():"").slice(0,120);
   if(name)acc.name=name;
   saveAccount(acc);
   localStorage.setItem("astra_invited_by",code);
@@ -991,7 +976,7 @@ function renderApprovals(){
   const box=$("#approvalsList"),act=$("#activityList");
   if(!box||!window.AstraToolEngine)return;
   const pending=window.AstraToolEngine.pendingApprovals();
-  box.innerHTML=pending.length?"":"<p class='memory-note'>مفيش موافقات معلّقة.</p>";
+  box.innerHTML="";
   pending.forEach(req=>{
     const d=document.createElement("div");d.className="connect-card";
     const head=document.createElement("div");head.className="connect-card-head";
@@ -1012,7 +997,7 @@ function renderApprovals(){
   });
   if(act){
     const items=window.AstraToolEngine.activity().slice(-12).reverse();
-    act.innerHTML=items.length?"":"<p class='memory-note'>مفيش نشاط لسه.</p>";
+    act.innerHTML="";
     items.forEach(e=>{
       const p=document.createElement("p");p.className="memory-note";
       p.textContent=new Date(e.at).toLocaleString()+" — "+(e.summary||e.type);

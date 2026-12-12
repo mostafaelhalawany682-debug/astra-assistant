@@ -15,12 +15,12 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="astraGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a31621"/><stop offset="30%" stop-color="#c1272d"/><stop offset="43%" stop-color="#f7efe0"/><stop offset="64%" stop-color="#fffaf0"/><stop offset="79%" stop-color="#2b2b2e"/><stop offset="100%" stop-color="#111114"/></linearGradient></defs></svg>
 <header>
   <button id="menuBtn" aria-label="الذاكرة والمحادثات">☰</button>
-  <div class="brand"><span class="logo" aria-hidden="true"><svg class="astra-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle class="logo-ring" cx="50" cy="50" r="46"/><g class="logo-body"><path class="logo-blob" fill="url(#astraGrad)" d="M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z"/><ellipse class="logo-shine" cx="33" cy="31" rx="10" ry="5.5" transform="rotate(-28 34 33)"/><path class="logo-spark" d="M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z"/><circle class="logo-cheek" cx="30" cy="65" r="4.6"/><circle class="logo-cheek" cx="70" cy="65" r="4.6"/><g class="logo-face"><circle class="logo-eye" cx="40" cy="56" r="3.5"/><circle class="logo-eye" cx="60" cy="56" r="3.5"/><path class="logo-mouth" d="M43 66 Q50 71.5 57 66"/></g></g></svg></span><div><strong>Astra</strong></div></div>
+  <div class="brand"><span class="logo" aria-hidden="true"><svg class="astra-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle class="logo-ring" cx="50" cy="50" r="46"/><g class="logo-body"><path class="logo-blob" fill="url(#astraGrad)" d="M48 9 C62 9 74 20 82 35 C90 50 90 68 81 80 C72 92 57 96 43 93 C28 90 16 79 13 63 C10 47 17 31 29 21 C35 14 41 9 48 9 Z"/><ellipse class="logo-shine" cx="33" cy="31" rx="10" ry="5.5" transform="rotate(-28 34 33)"/><path class="logo-spark" d="M68 21 L70.6 28.4 L78 31 L70.6 33.6 L68 41 L65.4 33.6 L58 31 L65.4 28.4 Z"/><circle class="logo-cheek" cx="30" cy="65" r="4.6"/><circle class="logo-cheek" cx="70" cy="65" r="4.6"/><g class="logo-face"><circle class="logo-eye" cx="40" cy="56" r="3.5"/><circle class="logo-eye" cx="60" cy="56" r="3.5"/><path class="logo-mouth" d="M43 66 Q50 71.5 57 66"/></g></g></svg></span></div>
   <button id="newBtn" aria-label="محادثة جديدة" title="محادثة جديدة">＋</button>
 </header>
 
 <aside id="drawer" aria-hidden="true">
-  <div class="drawer-head"><strong>Astra</strong><button id="closeDrawer" aria-label="إغلاق">✕</button></div>
+  <div class="drawer-head"><span></span><button id="closeDrawer" aria-label="إغلاق">✕</button></div>
 
   <div class="drawer-head drawer-section-title"><strong>محادثاتي</strong></div>
   <div id="history"></div>
@@ -45,8 +45,8 @@
     <div class="memory-box" id="accountBox">
       <p class="memory-note" id="accountServerStatus" aria-live="polite"></p>
       <div id="accountForm">
-        <label>الإيميل<input id="accountEmail" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com"></label>
-        <label>كلمة السر<input id="accountPassword" type="password" autocomplete="current-password" placeholder="كلمة سر حسابك"></label>
+        <label>الإيميل<input id="accountEmail" type="email" autocomplete="email" dir="ltr"></label>
+        <label>كلمة السر<input id="accountPassword" type="password" autocomplete="current-password"></label>
         <div class="memory-actions">
           <button type="button" id="accountSignIn">تسجيل الدخول</button>
           <button type="button" id="accountSignUp">حساب جديد</button>
@@ -54,7 +54,7 @@
       </div>
       <div id="accountSigned" hidden>
         <div id="accountRedeem" hidden>
-          <label>رابط أو كود الدعوة<input id="accountInviteCode" type="text" dir="ltr" placeholder="الصق رابط الدعوة هنا"></label>
+          <label>رابط أو كود الدعوة<input id="accountInviteCode" type="text" dir="ltr"></label>
           <button type="button" id="accountRedeemBtn">فعّل حسابي بالدعوة</button>
         </div>
         <button type="button" id="accountSignOut">تسجيل الخروج</button>
@@ -65,11 +65,10 @@
   <details class="drawer-section">
     <summary>الإيميل</summary>
     <div class="connect-card" id="gmailCard">
-      <div class="connect-card-head"><span>✉️ الإيميل</span><span class="connect-status" id="gmailConnStatus">غير مربوط</span></div>
-      <p id="gmailStatus">اربط إيميلك. أجهّز الرد، والإرسال بموافقتك.</p>
+      <div class="connect-card-head"><span></span><span class="connect-status" id="gmailConnStatus">غير مربوط</span></div>
+      <p id="gmailStatus"></p>
       <div id="gmailSetup" hidden>
-        <p>لصاحب المشروع: الصق Google Client ID. ما تحطش Client Secret.</p>
-        <input id="gmailClientIdInput" type="text" dir="ltr" placeholder="xxxx.apps.googleusercontent.com" aria-label="Google Client ID">
+        <input id="gmailClientIdInput" type="text" dir="ltr" aria-label="Google Client ID">
         <button type="button" id="gmailSaveClientIdBtn">حفظ</button>
       </div>
       <button type="button" id="gmailConnectBtn">اربط إيميلي بجوجل</button>
@@ -82,16 +81,14 @@
         <p class="gmail-meta" id="gmailSubject"></p>
         <p class="gmail-meta" id="gmailDate"></p>
         <div class="gmail-body" id="gmailBody"></div>
-        <label class="gmail-label">الرد يقول إيه؟ (اختياري)<input id="gmailHint" type="text" placeholder="مثال: أشكره وأرد بكرة"></label>
+        <label class="gmail-label">الرد يقول إيه؟<input id="gmailHint" type="text"></label>
         <button type="button" id="gmailPrepareBtn">جهّز رد</button>
-        <label class="gmail-label">الرد<textarea id="gmailDraft" rows="6" placeholder="المسودة هتظهر هنا"></textarea></label>
+        <label class="gmail-label">الرد<textarea id="gmailDraft" rows="6"></textarea></label>
         <button type="button" id="gmailReviewBtn">راجع ووافق</button>
         <div id="gmailReview" class="gmail-review" hidden>
-          <strong>راجع قبل الإرسال</strong>
           <p class="gmail-meta" id="gmailReviewTo"></p>
           <p class="gmail-meta" id="gmailReviewSubject"></p>
           <div class="gmail-body" id="gmailReviewBody"></div>
-          <p>مش هيتبعت غير بموافقتك على النص ده.</p>
           <button type="button" id="gmailSendBtn">أوافق وأرسل</button>
           <button type="button" id="gmailCancelReviewBtn">إلغاء</button>
         </div>
@@ -103,7 +100,6 @@
     <summary>مهامي المجدولة</summary>
     <div class="connect-box">
       <div id="scheduleList"></div>
-      <p class="memory-note">قول «فكرني بكرة الساعة 9 بـ…» أو «كل يوم الساعة 8…». التذكير يوصل وAstra مفتوح، ولو فات وقته يظهر أول ما تفتح.</p>
     </div>
   </details>
 
@@ -120,15 +116,14 @@
     <summary>ذاكرتي</summary>
     <div class="memory-box">
       <label class="memory-consent"><input type="checkbox" id="memoryEnabled"> أسمح بحفظ ذاكرتي واستخدامها</label>
-      <label>الاسم<input id="memoryName" type="text" autocomplete="name" placeholder="اسمك (اختياري)"></label>
-      <label>الشغل<input id="memoryJob" type="text" placeholder="شغلك أو مجالك (اختياري)"></label>
-      <label>التفضيلات<textarea id="memoryPrefs" rows="3" placeholder="مثال: ردود قصيرة، أمثلة عملية…"></textarea></label>
+      <label>الاسم<input id="memoryName" type="text" autocomplete="name"></label>
+      <label>الشغل<input id="memoryJob" type="text"></label>
+      <label>التفضيلات<textarea id="memoryPrefs" rows="3"></textarea></label>
       <div class="memory-actions">
         <button type="button" id="memorySave">حفظ الذاكرة</button>
         <button type="button" id="memoryClear">مسح الذاكرة</button>
       </div>
       <div id="memoryFacts"></div>
-      <p class="memory-note">قول «افتكر إن…» في المحادثة وأحفظها هنا.</p>
       <p class="memory-status" id="memoryStatus" aria-live="polite"></p>
     </div>
   </details>
@@ -142,7 +137,6 @@
 <footer>
   <div id="voiceBar" hidden>
     <span id="voiceDot" aria-hidden="true"></span>
-    <span id="voiceStatus" aria-live="polite">بسمعك… اتكلم</span>
     <button type="button" id="voiceStop">وقف</button>
   </div>
   <div id="attachTray" hidden></div>
@@ -150,7 +144,7 @@
     <button type="button" id="voiceModeBtn" aria-label="اتكلم مع Astra بصوتك" aria-pressed="false" title="اتكلم واسمع الرد بصوت">🎤</button>
     <button type="button" id="attachBtn" aria-label="ارفع صورة أو ملف" title="صورة أو PDF أو ملف نصي">📎</button>
     <input type="file" id="fileInput" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv,.json,.js,.py,.html,.css,.xml,text/plain">
-    <textarea id="input" rows="1" placeholder="اكتب طلبك، وأنا أنفّذ"></textarea>
+    <textarea id="input" rows="1" aria-label="اكتب"></textarea>
     <button type="submit" id="sendBtn" aria-label="إرسال">➤</button>
   </form>
 </footer>
@@ -161,11 +155,9 @@
     <h1 id="inviteGateTitle">Astra بالدعوة</h1>
     <p>الدخول بدعوة. بعد التسجيل ليك رابطك و<strong>10 دعوات</strong>.</p>
     <p class="invite-gate-note" id="gateInviteNote"></p>
-    <label>اسمك (اختياري)<input id="gateName" type="text" autocomplete="name" placeholder="اسمك"></label>
-    <label id="gateCodeWrap">رابط أو كود الدعوة<input id="gateCode" type="text" dir="ltr" placeholder="الصق رابط الدعوة هنا"></label>
+    <label id="gateCodeWrap">رابط أو كود الدعوة<input id="gateCode" type="text" dir="ltr"></label>
     <button type="button" id="gateEnter">ادخل</button>
     <p class="invite-gate-error" id="gateError" aria-live="polite"></p>
-    <p class="memory-note">تسجيلك محفوظ على جهازك دلوقتي.</p>
   </div>
 </div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>

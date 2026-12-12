@@ -8,14 +8,13 @@ header{position:relative;z-index:10;display:flex;align-items:center;justify-cont
 header button{background:transparent;color:var(--ink);border:1px solid transparent;border-radius:999px;padding:8px 11px;font-size:14px;cursor:pointer}
 header button:hover{background:var(--surface-2)}
 .brand{display:flex;align-items:center;gap:9px}.logo{width:32px;height:32px;color:var(--ink);display:block;flex:none}
-.brand strong{font-size:19px;display:block;line-height:1.1}
 main{flex:1;overflow-y:auto;padding:26px 16px 20px;max-width:780px;width:100%;margin:0 auto;scroll-behavior:smooth}
 .msg{max-width:88%;padding:13px 16px;border-radius:20px;margin:12px 0;line-height:1.8;font-size:16px;white-space:pre-wrap;word-break:break-word}
 .msg.bot{background:transparent;padding-inline:4px}.msg.user{background:var(--user);margin-inline-start:auto;border-end-end-radius:7px}
 .msg-actions{display:flex;align-items:center;gap:2px;margin-top:6px;white-space:normal}
 .msg-actions button{background:transparent;border:none;color:var(--muted);border-radius:50%;width:34px;height:34px;cursor:pointer;font-size:15px;line-height:1;opacity:.55;display:grid;place-items:center}
 .msg-actions button:hover{color:var(--ink);background:var(--surface-2);opacity:1}
-.hero{text-align:center;padding:64px 10px 10px}.hero h1{font-size:44px;font-weight:650;letter-spacing:-.035em;margin-bottom:12px}.hero p{color:var(--muted);line-height:1.9}
+.hero{text-align:center;padding:96px 10px 10px}
 
 footer{padding:8px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 24%)}
 #composer{display:flex;gap:7px;max-width:780px;margin:0 auto;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:var(--shadow)}
@@ -24,23 +23,21 @@ footer{padding:8px 14px calc(12px + env(safe-area-inset-bottom));background:line
 #voiceModeBtn{width:58px;height:58px;border-radius:50%;border:none;font-size:26px;cursor:pointer;flex:none;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow)}
 #voiceModeBtn.active{background:#c1272d;color:#fff;animation:astra-voice-pulse 1.4s ease-in-out infinite}
 @keyframes astra-voice-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
-#voiceBar{display:flex;align-items:center;gap:10px;max-width:780px;margin:0 auto 8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 10px 8px 16px;box-shadow:var(--shadow)}
+#voiceBar{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:780px;margin:0 auto 8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 10px 8px 16px;box-shadow:var(--shadow)}
 #voiceBar[hidden]{display:none}
 #voiceDot{width:14px;height:14px;border-radius:50%;background:#c1272d;flex:none;animation:astra-voice-pulse 1.1s ease-in-out infinite}
 #voiceBar[data-state="thinking"] #voiceDot{background:#c9a227}
 #voiceBar[data-state="speaking"] #voiceDot{background:#2e7d32}
-#voiceStatus{flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #voiceStop{background:#c1272d;color:#fff;border:none;border-radius:999px;padding:11px 22px;font-size:16px;font-weight:700;cursor:pointer;flex:none}
-#heroVoiceBtn{width:92px;height:92px;border-radius:50%;border:none;background:var(--accent);color:var(--on-accent);font-size:40px;cursor:pointer;display:grid;place-items:center;margin:26px auto 10px;box-shadow:var(--shadow)}
+#heroVoiceBtn{width:92px;height:92px;border-radius:50%;border:none;background:var(--accent);color:var(--on-accent);font-size:40px;cursor:pointer;display:grid;place-items:center;margin:30px auto 0;box-shadow:var(--shadow)}
 #heroVoiceBtn:active{transform:scale(.96)}
-.hero-voice-hint{font-size:15px}
 #sendBtn{background:var(--accent);color:var(--on-accent);transform:scaleX(-1)}#sendBtn:disabled{opacity:.45}
 #drawer{position:fixed;inset-inline-start:0;top:0;bottom:0;width:min(88vw,360px);background:var(--surface);border-inline-end:1px solid var(--line);z-index:30;transform:translateX(105%);transition:transform .25s ease;overflow-y:auto;padding:18px 16px;box-shadow:var(--shadow)}#drawer.open{transform:translateX(0)}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:20;display:none}#scrim.show{display:block}
 .drawer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.drawer-head button{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer}
 .hist{display:block;width:100%;text-align:start;background:none;border:none;border-bottom:1px solid var(--line);color:var(--muted);padding:9px 4px;cursor:pointer;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .privacy{color:var(--muted);font-size:12.5px;line-height:1.8;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.typing{color:var(--muted)}
-@media(min-width:700px){.hero{padding-top:88px}.hero h1{font-size:56px}.msg{max-width:78%}}
+@media(min-width:700px){.hero{padding-top:120px}.msg{max-width:78%}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 .memory-box{display:grid;gap:10px;background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:14px}
@@ -98,9 +95,6 @@ body.logo-glow .astra-logo .logo-body{animation:astra-happy 1.1s ease-out}
 .connect-card button:hover:not(:disabled){background:var(--surface)}
 .connect-card button:disabled{color:var(--muted);cursor:default;opacity:.75}
 .page-box{margin-top:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:14px;white-space:normal}
-.page-box-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
-.page-box-head strong{font-size:15px}
-.page-box-head span{color:var(--muted);font-size:12.5px}
 .page-preview{width:100%;height:min(70vh,560px);border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:10px}
 .page-actions{display:flex;flex-wrap:wrap;gap:6px}
 .page-actions button{background:var(--surface-2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13px}
@@ -170,7 +164,7 @@ body.logo-glow .astra-logo .logo-body{animation:astra-happy 1.1s ease-out}
 .site-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .site-title{font-size:15px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .site-badge{color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap;flex:none}
-.site-desc{color:var(--muted);font-size:13px;line-height:1.7}
+.site-desc{color:var(--muted);font-size:13px;line-height:1.7}.site-desc[hidden]{display:none}
 .site-url{color:var(--muted);font-size:12px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .site-frame{width:100%;height:min(52vh,380px);border:1px solid var(--line);border-radius:12px;background:#fff}
 .site-note{color:var(--muted);font-size:12.5px;line-height:1.7}
